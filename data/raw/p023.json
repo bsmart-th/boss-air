@@ -1,0 +1,106 @@
+{
+ "pdfPage": 23,
+ "priceListPage": 8,
+ "titleTh": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยรุ่นตั้งพื้น / แขวนเพดาน INVERTER ใช้น้ำยา R410a",
+ "energyLabel": "เบอร์ 5",
+ "refrigerant": "R410a",
+ "inverter": true,
+ "tables": [
+  {
+   "heading": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยรุ่นตั้งพื้น / แขวนเพดาน INVERTER ใช้น้ำยา R410a",
+   "columns": [
+    "BTU",
+    "CFM",
+    "SEER",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 26470,
+     "cfm": 800,
+     "seer": 20.16,
+     "model": "OFM-245 IVA / IFM-245 IVA",
+     "condensing": "OFM-245 IVA",
+     "fancoil": "IFM-245 IVA",
+     "voltage": null,
+     "compressor": null,
+     "price": 32250,
+     "extra": null
+    },
+    {
+     "btu": 32310,
+     "cfm": 1100,
+     "seer": 18.98,
+     "model": "OFM-305 IVA / IFM-305 IVA",
+     "condensing": "OFM-305 IVA",
+     "fancoil": "IFM-305 IVA",
+     "voltage": null,
+     "compressor": null,
+     "price": 41550,
+     "extra": null
+    },
+    {
+     "btu": 34580,
+     "cfm": 1200,
+     "seer": 18.46,
+     "model": "OFM-335 IVA / IFM-335 IVA",
+     "condensing": "OFM-335 IVA",
+     "fancoil": "IFM-335 IVA",
+     "voltage": null,
+     "compressor": null,
+     "price": 41850,
+     "extra": null
+    },
+    {
+     "btu": 36260,
+     "cfm": 1325,
+     "seer": 18.49,
+     "model": "OFM-365 IVA / IFM-365 IVA",
+     "condensing": "OFM-365 IVA",
+     "fancoil": "IFM-365 IVA",
+     "voltage": null,
+     "compressor": null,
+     "price": 42150,
+     "extra": null
+    }
+   ]
+  },
+  {
+   "heading": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยรุ่นตั้งพื้น / แขวนเพดาน INVERTER ใช้น้ำยา R410a",
+   "columns": [
+    "BTU",
+    "CFM",
+    "SEER",
+    "MODEL",
+    "VOLTAGE",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 60000,
+     "cfm": 2000,
+     "seer": 15.0,
+     "model": "OFM-60-3 IVA / IFM- 60-3 IVA",
+     "condensing": "OFM-60-3 IVA",
+     "fancoil": "IFM- 60-3 IVA",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 68500,
+     "extra": "รุ่นมาตรฐาน (ไม่ใช่เบอร์ 5) ตามเงื่อนไขการรับประกัน"
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "ขนาด 26,470  - 36,260 Btu. เป็นเบอร์ 5 รับประกัน คอมเพรสเซอร์รับประกัน  5  ปี อะไหล่และอุปกรณ์รับประกัน 1 ปี",
+  "ขนาด 60,000 Btu. เป็นรุ่นมาตรฐาน รับประกัน คอมเพรสเซอร์รับประกัน  1  ปี อะไหล่และอุปกรณ์รับประกัน 1 ปี"
+ ],
+ "notes": [
+  "ราคาดังกล่าวควบคุมอุณหภูมิเป็นรีโมทมีสาย กรณีเพิ่มตัวยิงไร้สาย เพิ่มตัวละ 800 บาท",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

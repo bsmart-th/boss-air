@@ -1,0 +1,120 @@
+{
+ "pdfPage": 8,
+ "priceListPage": 3,
+ "titleTh": "เครื่องปรับอากาศแบบติดผนัง INVERTER รีโมทไร้สาย AUTOSWING  (น้ำยา R32)",
+ "energyLabel": "เบอร์ 5",
+ "refrigerant": "R32",
+ "inverter": true,
+ "tables": [
+  {
+   "heading": null,
+   "columns": [
+    "BTU",
+    "CFM",
+    "SEER",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 9736,
+     "cfm": 350,
+     "seer": 21.19,
+     "model": "CM-095 IV / DM-095 IV",
+     "condensing": "CM-095 IV",
+     "fancoil": "DM-095 IV",
+     "voltage": null,
+     "compressor": null,
+     "price": 14000,
+     "extra": null
+    },
+    {
+     "btu": 13549,
+     "cfm": 400,
+     "seer": 21.67,
+     "model": "CM-125 IV / DM-125 IV",
+     "condensing": "CM-125 IV",
+     "fancoil": "DM-125 IV",
+     "voltage": null,
+     "compressor": null,
+     "price": 15000,
+     "extra": null
+    },
+    {
+     "btu": 18755,
+     "cfm": 600,
+     "seer": 20.06,
+     "model": "CM-185 IV / DM-185 IV",
+     "condensing": "CM-185 IV",
+     "fancoil": "DM-185 IV",
+     "voltage": null,
+     "compressor": null,
+     "price": 22000,
+     "extra": null
+    },
+    {
+     "btu": 25257,
+     "cfm": 800,
+     "seer": 18.55,
+     "model": "CM-245 IVA / DM-245 IVA",
+     "condensing": "CM-245 IVA",
+     "fancoil": "DM-245 IVA",
+     "voltage": null,
+     "compressor": null,
+     "price": 25500,
+     "extra": null
+    },
+    {
+     "btu": 31002,
+     "cfm": 1000,
+     "seer": 17.81,
+     "model": "CM-305 IV / DM-305 IV",
+     "condensing": "CM-305 IV",
+     "fancoil": "DM-305 IV",
+     "voltage": null,
+     "compressor": null,
+     "price": 31500,
+     "extra": null
+    },
+    {
+     "btu": 35378,
+     "cfm": 850,
+     "seer": 16.49,
+     "model": "CR 365 IV  / DA 365 IV",
+     "condensing": "CR 365 IV",
+     "fancoil": "DA 365 IV",
+     "voltage": "220V",
+     "compressor": null,
+     "price": 50100,
+     "extra": null
+    },
+    {
+     "btu": 36214,
+     "cfm": 850,
+     "seer": 17.01,
+     "model": "CR 365-3 IV  / DA 365-3 IV",
+     "condensing": "CR 365-3 IV",
+     "fancoil": "DA 365-3 IV",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 58600,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "คอมเพรสเซอร์รับประกัน 5 ปี",
+  "อะไหล่และอุปกรณ์รับประกัน 3 ปี"
+ ],
+ "notes": [
+  "รีโมทไร้สาย AUTOSWING",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ขนาด 9,736 - 31,002 Btu. มีท่อสำเร็จความยาว 4 เมตร",
+  "ขนาด 35,378 - 36,214 Btu. ไม่มีท่อสำเร็จ",
+  "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

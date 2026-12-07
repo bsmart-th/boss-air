@@ -1,0 +1,48 @@
+{
+  "pdfPage": 34,
+  "priceListPage": 12,
+  "titleTh": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ย CASSETTE (CR/DCM) มอก. น้ำยา R 32",
+  "energyLabel": null,
+  "refrigerant": "R32",
+  "inverter": false,
+  "tables": [
+    { "heading": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ย CASSETTE (CR/DCM) มอก. น้ำยา R 32",
+      "columns": ["BTU","MODEL","PRICE"],
+      "rows": [
+        {"btu":18100,"cfm":null,"seer":null,"model":"CR 18 / DCM - 18","condensing":"CR 18","fancoil":"DCM - 18","voltage":"220V","compressor":"ROTARY","price":25800,"extra":null},
+        {"btu":25000,"cfm":null,"seer":null,"model":"CR 25 / DCM - 25","condensing":"CR 25","fancoil":"DCM - 25","voltage":"220V","compressor":"ROTARY","price":28950,"extra":null},
+        {"btu":30000,"cfm":null,"seer":null,"model":"CR 30 / DCM - 30","condensing":"CR 30","fancoil":"DCM - 30","voltage":"220V","compressor":"ROTARY","price":32550,"extra":null},
+        {"btu":30000,"cfm":null,"seer":null,"model":"CR 30-3 / DCM - 30","condensing":"CR 30-3","fancoil":"DCM - 30","voltage":"380V","compressor":"ROTARY","price":33600,"extra":null},
+        {"btu":32400,"cfm":null,"seer":null,"model":"CR 33 / DCM - 33","condensing":"CR 33","fancoil":"DCM - 33","voltage":"220V","compressor":"ROTARY","price":32700,"extra":null},
+        {"btu":32400,"cfm":null,"seer":null,"model":"CR 33 - 3 / DCM - 33","condensing":"CR 33 - 3","fancoil":"DCM - 33","voltage":"380V","compressor":"ROTARY","price":33850,"extra":null},
+        {"btu":36200,"cfm":null,"seer":null,"model":"CR 36 / DCM - 36","condensing":"CR 36","fancoil":"DCM - 36","voltage":"220V","compressor":"ROTARY","price":35650,"extra":null},
+        {"btu":36200,"cfm":null,"seer":null,"model":"CR 36 - 3 / DCM - 36","condensing":"CR 36 - 3","fancoil":"DCM - 36","voltage":"380V","compressor":"ROTARY","price":37300,"extra":null},
+        {"btu":40300,"cfm":null,"seer":null,"model":"CR 40 / DCM - 40","condensing":"CR 40","fancoil":"DCM - 40","voltage":"220V","compressor":"ROTARY","price":40650,"extra":null},
+        {"btu":40300,"cfm":null,"seer":null,"model":"CR 40 - 3 / DCM - 40","condensing":"CR 40 - 3","fancoil":"DCM - 40","voltage":"380V","compressor":"ROTARY","price":41500,"extra":null}
+      ] },
+    { "heading": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ย CASSETTE (CR/DCM) น้ำยา R 32",
+      "columns": ["BTU","MODEL","PRICE"],
+      "rows": [
+        {"btu":45000,"cfm":null,"seer":null,"model":"CR 45 / DCM - 45","condensing":"CR 45","fancoil":"DCM - 45","voltage":"380V","compressor":"SCROLL","price":45050,"extra":null},
+        {"btu":48000,"cfm":null,"seer":null,"model":"CR 48 / DCM - 48","condensing":"CR 48","fancoil":"DCM - 48","voltage":"380V","compressor":"SCROLL","price":45350,"extra":null},
+        {"btu":60000,"cfm":null,"seer":null,"model":"CR 60 / DCM - 60","condensing":"CR 60","fancoil":"DCM - 60","voltage":"380V","compressor":"SCROLL","price":50650,"extra":null}
+      ] }
+  ],
+  "warranty": ["รับประกันคอมเพรสเซอร์ อะไหล่ และอุปกรณ์ 1 ปี"],
+  "notes": [
+    "ควบคุมการทำงานด้วยรีโมทไร้สาย",
+    "อุปกรณ์ที่ใส่ในคอนเดนซิ่ง (มีน้ำยา R 32 บรรจุในเครื่อง Condensing Unit)",
+    ": คอมโรตารี่ ขนาด 18,100 - 40,300 BTU. (220 V.) มีแมกเนตริก, ไดเออร์ และ เซอร์วิสวาล์ว",
+    ": คอมโรตารี่ ขนาด 30,000 - 40,300 BTU. (380 V.) มีแมกเนตริก, Phase Protection, ไดเออร์ และ เซอร์วิสวาล์ว",
+    ": คอม SCROLL ขนาด 45,000 - 60,000 BTU. (380V.) มี แมกเนตริก, Phase Protection, ไฮ-โลเพรสเชอร์, ไดเออร์ และเซอร์วิสวาล์ว",
+    "FANCOIL ฟินคอล์ยใช้แบบ โกลด์ฟิน (GOLD FIN)",
+    "หัวฉีดน้ำยาอยู่ที่ Condensing Unit",
+    "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+    "หน้ากากปรับส่ายทิศทางลมแบบอัตโนมัติ (AUTOSWING)",
+    "ไทม์เมอร์มีอยู่ในรีโมทแล้ว",
+    "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+    "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+    "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+    "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+  ]
+}

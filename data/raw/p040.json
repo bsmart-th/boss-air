@@ -1,0 +1,40 @@
+{
+  "pdfPage": 40,
+  "priceListPage": 14,
+  "titleTh": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยรุ่น CASSETTE ONE-WAY (DCO-IV) INVERTER (น้ำยา R32)",
+  "energyLabel": "เบอร์ 5",
+  "refrigerant": "R32",
+  "inverter": true,
+  "tables": [
+    { "heading": null,
+      "columns": ["BTU","CFM","SEER","MODEL","PRICE"],
+      "rows": [
+        {"btu":12293,"cfm":400,"seer":17.40,"model":"CR 125 IV / DCO 125 IV1","condensing":"CR 125 IV","fancoil":"DCO 125 IV1","voltage":null,"compressor":"ROTARY","price":28900,"extra":null},
+        {"btu":18936,"cfm":600,"seer":17.78,"model":"CR 185 IV / DCO 185 IV1","condensing":"CR 185 IV","fancoil":"DCO 185 IV1","voltage":null,"compressor":"ROTARY","price":34050,"extra":null},
+        {"btu":25257,"cfm":800,"seer":17.20,"model":"CR 255 IV / DCO 255 IV1","condensing":"CR 255 IV","fancoil":"DCO 255 IV1","voltage":null,"compressor":"ROTARY","price":38400,"extra":null},
+        {"btu":30053,"cfm":1000,"seer":16.75,"model":"CR 305 IV / DCO 305 IV1","condensing":"CR 305 IV","fancoil":"DCO 305 IV1","voltage":"220V","compressor":"ROTARY","price":44100,"extra":null},
+        {"btu":30053,"cfm":1000,"seer":16.99,"model":"CR 305 - 3 IV / DCO 305 - 3 IV1","condensing":"CR 305 - 3 IV","fancoil":"DCO 305 - 3 IV1","voltage":"380V","compressor":"ROTARY","price":52650,"extra":null},
+        {"btu":32508,"cfm":1100,"seer":16.79,"model":"CR 335 IV / DCO 335 IV1","condensing":"CR 335 IV","fancoil":"DCO 335 IV1","voltage":"220V","compressor":"ROTARY","price":46150,"extra":null},
+        {"btu":32897,"cfm":1100,"seer":16.14,"model":"CR 335 - 3 IV / DCO 335 - 3 IV1","condensing":"CR 335 - 3 IV","fancoil":"DCO 335 - 3 IV1","voltage":"380V","compressor":"ROTARY","price":54650,"extra":null},
+        {"btu":36732,"cfm":1200,"seer":16.82,"model":"CR 365 IV / DCO 365 IV1","condensing":"CR 365 IV","fancoil":"DCO 365 IV1","voltage":"220V","compressor":"ROTARY","price":47350,"extra":null},
+        {"btu":37321,"cfm":1200,"seer":16.72,"model":"CR 365 - 3 IV / DCO 365 - 3 IV1","condensing":"CR 365 - 3 IV","fancoil":"DCO 365 - 3 IV1","voltage":"380V","compressor":"ROTARY","price":55850,"extra":null},
+        {"btu":40101,"cfm":1350,"seer":16.04,"model":"CR 405 IV / DCO 405 IV1","condensing":"CR 405 IV","fancoil":"DCO 405 IV1","voltage":"220V","compressor":"ROTARY","price":51850,"extra":null},
+        {"btu":40345,"cfm":1350,"seer":16.51,"model":"CR 405-3 IV / DCO 405 - 3 IV1","condensing":"CR 405-3 IV","fancoil":"DCO 405 - 3 IV1","voltage":"380V","compressor":"ROTARY","price":61950,"extra":null}
+      ] }
+  ],
+  "warranty": ["คอมเพรสเซอร์รับประกัน 5 ปี", "อะไหล่และอุปกรณ์รับประกัน 2 ปี"],
+  "notes": [
+    "ควบคุมการทำงานด้วย รีโมทไร้สาย AUTOSWING",
+    "อุปกรณ์ในคอนเดนซิ่งประกอบด้วย แมกเนตริก, ไดเออร์ และ เซอร์วิสวาล์ว",
+    "มีน้ำยา R32 บรรจุในเครื่อง Condensing Unit",
+    "หัวฉีดน้ำยาอยู่ที่ Condensing ทุกรุ่น",
+    "FANCOIL ฟินคอล์ยใช้แบบ บลูฟิน (BLUE FIN)",
+    "FANCOIL ท่อออกด้านขวา (หันหน้าเข้าตัวแอร์)",
+    "ไทม์เมอร์มีอยู่ในตัวรีโมทแล้ว",
+    "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+    "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+    "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+    "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+    "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+  ]
+}

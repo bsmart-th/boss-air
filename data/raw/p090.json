@@ -1,0 +1,171 @@
+{
+ "pdfPage": 90,
+ "priceListPage": 30,
+ "titleTh": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยรุ่นตั้งพื้น / แขวนเพดาน (DCR-IV1-HB) INVERTER ใช้น้ำยา R 32",
+ "energyLabel": "เบอร์ 5",
+ "refrigerant": "R32",
+ "inverter": true,
+ "tables": [
+  {
+   "heading": "SOLAR HYBRID",
+   "columns": [
+    "BTU",
+    "CFM",
+    "SEER",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 12681,
+     "cfm": 400,
+     "seer": 19.76,
+     "model": "CR 125 IV HB  / DCR 125 IV1  HB",
+     "condensing": "CR 125 IV HB",
+     "fancoil": "DCR 125 IV1  HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 31500,
+     "extra": null
+    },
+    {
+     "btu": 19000,
+     "cfm": 600,
+     "seer": 17.78,
+     "model": "CR 185 IV HB  /  DCR 185 IV1 HB",
+     "condensing": "CR 185 IV HB",
+     "fancoil": "DCR 185 IV1 HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 36000,
+     "extra": null
+    },
+    {
+     "btu": 25066,
+     "cfm": 800,
+     "seer": 17.44,
+     "model": "CR 255 IV HB / DCR 255 IV1 HB",
+     "condensing": "CR 255 IV HB",
+     "fancoil": "DCR 255 IV1 HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 41450,
+     "extra": null
+    },
+    {
+     "btu": 30168,
+     "cfm": 1000,
+     "seer": 16.62,
+     "model": "CR 305 IV HB / DCR 305 IV1 HB",
+     "condensing": "CR 305 IV HB",
+     "fancoil": "DCR 305 IV1 HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 47900,
+     "extra": null
+    },
+    {
+     "btu": 34402,
+     "cfm": 1100,
+     "seer": 16.38,
+     "model": "CR 335 IV HB / DCR 335 IV1  HB",
+     "condensing": "CR 335 IV HB",
+     "fancoil": "DCR 335 IV1  HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 49850,
+     "extra": null
+    },
+    {
+     "btu": 37465,
+     "cfm": 1200,
+     "seer": 16.89,
+     "model": "CR 365 IV HB / DCR 365 IV1  HB",
+     "condensing": "CR 365 IV HB",
+     "fancoil": "DCR 365 IV1  HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 51200,
+     "extra": null
+    },
+    {
+     "btu": 40298,
+     "cfm": 1350,
+     "seer": 16.14,
+     "model": "CR 405 IV HB / DCR 405 IV1  HB",
+     "condensing": "CR 405 IV HB",
+     "fancoil": "DCR 405 IV1  HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 55750,
+     "extra": null
+    },
+    {
+     "btu": 44828,
+     "cfm": 1500,
+     "seer": 15.87,
+     "model": "CR 45-3 IV HB / DCR 45-3 IV  HB",
+     "condensing": "CR 45-3 IV HB",
+     "fancoil": "DCR 45-3 IV  HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 72500,
+     "extra": null
+    },
+    {
+     "btu": 48689,
+     "cfm": 1600,
+     "seer": 15.87,
+     "model": "CR 48-3 IV HB / DCR 48-3 IV1  HB",
+     "condensing": "CR 48-3 IV HB",
+     "fancoil": "DCR 48-3 IV1  HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 76150,
+     "extra": null
+    },
+    {
+     "btu": 53324,
+     "cfm": 1800,
+     "seer": 15.46,
+     "model": "CR 55-3 IV HB / DCR 55-3 IV1  HB",
+     "condensing": "CR 55-3 IV HB",
+     "fancoil": "DCR 55-3 IV1  HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 80850,
+     "extra": null
+    },
+    {
+     "btu": 58995,
+     "cfm": 2000,
+     "seer": 16.14,
+     "model": "CR 60-3 IV HB / DCR 60-3 IV1  HB",
+     "condensing": "CR 60-3 IV HB",
+     "fancoil": "DCR 60-3 IV1  HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 83450,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "คอมเพรสเซอร์รับประกัน 5 ปี",
+  "อะไหล่และอุปกรณ์รับประกัน 1 ปี"
+ ],
+ "notes": [
+  "ราคาดังกล่าวควบคุมอุณหภูมิเป็นรีโมทมีสาย กรณีเพิ่มตัวยิงไร้สาย เพิ่มตัวละ 500 บาท",
+  "หัวฉีดน้ำยาอยู่ที่ Condensing",
+  "อุปกรณ์ที่ใส่ในคอนเดนซิ่ง ประกอบด้วยไดเออร์ และเซอร์วิสวาล์ว",
+  "ราคาดังกล่าวเป็นราคาเฉพาะตัวเครื่องปรับอากาศ ไม่รวมราคาแผงโซล่าเซลล์ และอุปกรณ์ในการติดตั้งแผง",
+  "เครื่องปรับอากาศขนาด 1 ตัน ใช้กับแผงโซล่าเซลล์ ประมาณ 1000 watt",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ],
+ "headerTh": "เครื่องปรับอากาศ \"STAR-AIRE\" (เบอร์ 5) มอก.",
+ "priceColumnHeading": "ราคารวม"
+}

@@ -1,0 +1,170 @@
+{
+ "pdfPage": 71,
+ "priceListPage": 24,
+ "titleTh": "PACKAGE WATER COOL MODEL : RAW (น้ำยา R407)",
+ "energyLabel": null,
+ "refrigerant": "R407",
+ "inverter": false,
+ "tables": [
+  {
+   "heading": null,
+   "columns": [
+    "BTU",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 60600,
+     "cfm": null,
+     "seer": null,
+     "model": "RAW 60",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 107000,
+     "extra": "1 เซอร์กิต"
+    },
+    {
+     "btu": 80000,
+     "cfm": null,
+     "seer": null,
+     "model": "RAW 80",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 142000,
+     "extra": "1 เซอร์กิต"
+    },
+    {
+     "btu": 110000,
+     "cfm": null,
+     "seer": null,
+     "model": "RAW 100",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 174800,
+     "extra": "1 เซอร์กิต"
+    },
+    {
+     "btu": 120000,
+     "cfm": null,
+     "seer": null,
+     "model": "RAW 120",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 217100,
+     "extra": "1 เซอร์กิต"
+    },
+    {
+     "btu": 168000,
+     "cfm": null,
+     "seer": null,
+     "model": "RAW 150",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 234800,
+     "extra": "1 เซอร์กิต"
+    },
+    {
+     "btu": 185000,
+     "cfm": null,
+     "seer": null,
+     "model": "RAW 180",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 284500,
+     "extra": "1 เซอร์กิต"
+    },
+    {
+     "btu": 250000,
+     "cfm": null,
+     "seer": null,
+     "model": "RAW 250",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL TANDEM",
+     "price": 366400,
+     "extra": "1 เซอร์กิต"
+    },
+    {
+     "btu": 300000,
+     "cfm": null,
+     "seer": null,
+     "model": "RAW 300",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL TANDEM",
+     "price": 442500,
+     "extra": "1 เซอร์กิต"
+    },
+    {
+     "btu": 350000,
+     "cfm": null,
+     "seer": null,
+     "model": "RAW 350",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL TANDEM",
+     "price": 541100,
+     "extra": "1 เซอร์กิต"
+    },
+    {
+     "btu": 450000,
+     "cfm": null,
+     "seer": null,
+     "model": "RAW 450",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL TANDEM",
+     "price": 548300,
+     "extra": "2 เซอร์กิต"
+    },
+    {
+     "btu": 550000,
+     "cfm": null,
+     "seer": null,
+     "model": "RAW 540",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL TANDEM",
+     "price": 579100,
+     "extra": "2 เซอร์กิต"
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "รับประกันคอมเพรสเซอร์ อะไหล่และอุปกรณ์ 1 ปี"
+ ],
+ "notes": [
+  "รับประกันคอมเพรสเซอร์ อะไหล่และอุปกรณ์ 1 ปี",
+  "ขนาด 60,600 - 185,000 บีทียู ใช้คอมเพรสเซอร์แบบ SCROLL",
+  "ขนาด 250,000 - 550,000 บีทียู ใช้คอมเพรสเซอร์แบบ SCROLL TANDEM",
+  "อุปกรณ์ที่ใส่ในตัวแอร์ประกอบด้วย",
+  "Magnatic Contactor with overload, Filter Drier, Timer, Hi - Low Pressure, Service Valve, Phase Protection, Electronic Thermostats",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคาไม่รวมค่ารถยก (กรณีส่งในเขตกรุงเทพ และปริมณฑลคิดค่ารถยก ชุดละ 5,000 บาท)",
+  "ราคาดังกล่าวในตัวเครื่องไม่มีน้ำยาในระบบ",
+  "ราคาดังกล่าวไม่รวมค่า START UP",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ],
+ "tableHeaderNote": "Column header reads 'MODEL AIRCOOL CHILER'; price column 'ราคา/หน่วย'"
+}

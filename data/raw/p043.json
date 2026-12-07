@@ -1,0 +1,49 @@
+{
+  "pdfPage": 43,
+  "priceListPage": 15,
+  "titleTh": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ย CASSETTE ONE-WAY (CR/DCO) มอก. น้ำยา R 32",
+  "energyLabel": null,
+  "refrigerant": "R32",
+  "inverter": false,
+  "tables": [
+    { "heading": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ย CASSETTE ONE-WAY (CR/DCO) มอก. น้ำยา R 32",
+      "columns": ["BTU","MODEL","PRICE"],
+      "rows": [
+        {"btu":13000,"cfm":null,"seer":null,"model":"CR 12 / DCO - 12","condensing":"CR 12","fancoil":"DCO - 12","voltage":null,"compressor":"ROTARY","price":21500,"extra":null},
+        {"btu":18100,"cfm":null,"seer":null,"model":"CR 18 / DCO - 18","condensing":"CR 18","fancoil":"DCO - 18","voltage":null,"compressor":"ROTARY","price":25150,"extra":null},
+        {"btu":25000,"cfm":null,"seer":null,"model":"CR 25 / DCO - 25","condensing":"CR 25","fancoil":"DCO - 25","voltage":null,"compressor":"ROTARY","price":30650,"extra":null},
+        {"btu":30000,"cfm":null,"seer":null,"model":"CR 30 / DCO - 30","condensing":"CR 30","fancoil":"DCO - 30","voltage":"220V","compressor":"ROTARY","price":34000,"extra":null},
+        {"btu":30000,"cfm":null,"seer":null,"model":"CR 30-3 / DCO - 30","condensing":"CR 30-3","fancoil":"DCO - 30","voltage":"380V","compressor":"ROTARY","price":35050,"extra":null},
+        {"btu":32400,"cfm":null,"seer":null,"model":"CR 33 / DCO - 33","condensing":"CR 33","fancoil":"DCO - 33","voltage":"220V","compressor":"ROTARY","price":34150,"extra":null},
+        {"btu":32400,"cfm":null,"seer":null,"model":"CR 33 - 3 / DCO - 33","condensing":"CR 33 - 3","fancoil":"DCO - 33","voltage":"380V","compressor":"ROTARY","price":35300,"extra":null},
+        {"btu":36200,"cfm":null,"seer":null,"model":"CR 36 / DCO - 36","condensing":"CR 36","fancoil":"DCO - 36","voltage":"220V","compressor":"ROTARY","price":40450,"extra":null},
+        {"btu":36200,"cfm":null,"seer":null,"model":"CR 36 - 3 / DCO - 36","condensing":"CR 36 - 3","fancoil":"DCO - 36","voltage":"380V","compressor":"ROTARY","price":42100,"extra":null},
+        {"btu":40300,"cfm":null,"seer":null,"model":"CR 40 / DCO - 40","condensing":"CR 40","fancoil":"DCO - 40","voltage":"220V","compressor":"ROTARY","price":44900,"extra":null},
+        {"btu":40300,"cfm":null,"seer":null,"model":"CR 40 - 3 / DCO - 40","condensing":"CR 40 - 3","fancoil":"DCO - 40","voltage":"380V","compressor":"ROTARY","price":45750,"extra":null}
+      ] },
+    { "heading": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ย CASSETTE ONE-WAY (CR/DCO) น้ำยา R 32",
+      "columns": ["BTU","MODEL","PRICE"],
+      "rows": [
+        {"btu":45000,"cfm":null,"seer":null,"model":"CR 45 / DCO - 45","condensing":"CR 45","fancoil":"DCO - 45","voltage":"380V","compressor":"SCROLL","price":46650,"extra":null},
+        {"btu":48000,"cfm":null,"seer":null,"model":"CR 48 / DCO - 48","condensing":"CR 48","fancoil":"DCO - 48","voltage":"380V","compressor":"SCROLL","price":48400,"extra":null},
+        {"btu":60900,"cfm":null,"seer":null,"model":"CR 60 / DCO - 60","condensing":"CR 60","fancoil":"DCO - 60","voltage":"380V","compressor":"SCROLL","price":53600,"extra":null}
+      ] }
+  ],
+  "warranty": ["รับประกันคอมเพรสเซอร์ อะไหล่ และอุปกรณ์ 1 ปี"],
+  "notes": [
+    "ควบคุมการทำงานด้วยรีโมทไร้สาย",
+    "อุปกรณ์ที่ใส่ในคอนเดนซิ่ง (มีน้ำยา R 32 บรรจุในเครื่อง Condensing Unit)",
+    ": คอมโรตารี่ ขนาด 13,000 - 40,300 BTU. (220 V.) มีแมกเนตริก, ไดเออร์ และ เซอร์วิสวาล์ว",
+    ": คอมโรตารี่ ขนาด 30,000 - 40,300 BTU. (380 V.) มีแมกเนตริก, Phase Protection, ไดเออร์ และ เซอร์วิสวาล์ว",
+    ": คอม SCROLL ขนาด 45,000 - 60,900 BTU. (380V.) มี แมกเนตริก, Phase Protection, ไฮ-โลเพรสเชอร์, ไดเออร์ และเซอร์วิสวาล์ว",
+    "FANCOIL ฟินคอล์ยใช้แบบ บลูฟิน (BLUE FIN)",
+    "หัวฉีดน้ำยาอยู่ที่ FANCOIL (ใช้ก๊าซไนโตรเจน)",
+    "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+    "หน้ากากปรับส่ายทิศทางลมแบบอัตโนมัติ (AUTOSWING)",
+    "ไทม์เมอร์มีอยู่ในรีโมทแล้ว",
+    "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+    "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+    "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+    "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+  ]
+}

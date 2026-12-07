@@ -1,0 +1,113 @@
+{
+ "pdfPage": 10,
+ "priceListPage": 4,
+ "titleTh": "เครื่องปรับอากาศแบบติดผนัง รีโมทไร้สาย AUTOSWING  WALL TYPE  (น้ำยา R32)",
+ "energyLabel": "เบอร์ 5",
+ "refrigerant": "R32",
+ "inverter": false,
+ "tables": [
+  {
+   "heading": null,
+   "columns": [
+    "BTU",
+    "CFM",
+    "SEER",
+    "MODEL",
+    "VOLTAGE",
+    "COMPRESSOR",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 30033,
+     "cfm": 900,
+     "seer": 13.1,
+     "model": "CR-305 A / DRW - 305-A",
+     "condensing": "CR-305 A",
+     "fancoil": "DRW - 305-A",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 32000,
+     "extra": null
+    },
+    {
+     "btu": 30115,
+     "cfm": 900,
+     "seer": 13.31,
+     "model": "CR-305-3 / DRW - 305-A",
+     "condensing": "CR-305-3",
+     "fancoil": "DRW - 305-A",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 33150,
+     "extra": null
+    },
+    {
+     "btu": 34185,
+     "cfm": 1050,
+     "seer": 12.97,
+     "model": "CR-365 A / DRW - 365-A",
+     "condensing": "CR-365 A",
+     "fancoil": "DRW - 365-A",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 35950,
+     "extra": null
+    },
+    {
+     "btu": 34289,
+     "cfm": 1050,
+     "seer": 13.41,
+     "model": "CR-365 - 3 / DRW - 365-A",
+     "condensing": "CR-365 - 3",
+     "fancoil": "DRW - 365-A",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 37350,
+     "extra": null
+    },
+    {
+     "btu": 36244,
+     "cfm": 1050,
+     "seer": 13.0,
+     "model": "CR-365 B / DRW - 365-A",
+     "condensing": "CR-365 B",
+     "fancoil": "DRW - 365-A",
+     "voltage": "220V",
+     "compressor": "SCROLL",
+     "price": 39250,
+     "extra": null
+    },
+    {
+     "btu": 36290,
+     "cfm": 1050,
+     "seer": 13.7,
+     "model": "CR-365 - 3B / DRW - 365-A",
+     "condensing": "CR-365 - 3B",
+     "fancoil": "DRW - 365-A",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 40000,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "คอมเพรสเซอร์รับประกัน 5 ปี",
+  "อะไหล่และอุปกรณ์รับประกัน 2 ปี"
+ ],
+ "notes": [
+  "ควบคุมการทำงานด้วยรีโมทไร้สาย AUTOSWING",
+  "อุปกรณ์ในคอนเดนซิ่งประกอบด้วย แมกเนตริก, ไดเออร์ และ เซอร์วิสวาล์ว",
+  "มีน้ำยา R 32 บรรจุในเครื่อง Condensing Unit",
+  "หัวฉีดน้ำยาอยู่ที่ Condensing ทุกรุ่น",
+  "FANCOIL ฟินคอล์ยใช้แบบ บลูฟิน (BLUE FIN)",
+  "ไทม์เมอร์มีอยู่ในตัวรีโมทแล้ว",
+  "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

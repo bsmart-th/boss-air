@@ -1,0 +1,38 @@
+{
+  "pdfPage": 37,
+  "priceListPage": 13,
+  "titleTh": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยรุ่น CASSETTE ONE-WAY (น้ำยา R32)",
+  "energyLabel": "เบอร์ 5",
+  "refrigerant": "R32",
+  "inverter": false,
+  "tables": [
+    { "heading": null,
+      "columns": ["BTU","CFM","SEER","MODEL","PRICE"],
+      "rows": [
+        {"btu":13399,"cfm":400,"seer":13.75,"model":"CM-125-A / DCO 5 - 403","condensing":"CM-125-A","fancoil":"DCO 5 - 403","voltage":null,"compressor":"ROTARY","price":19000,"extra":null},
+        {"btu":18648,"cfm":600,"seer":13.20,"model":"CM-185-A / DCO 5 - 603","condensing":"CM-185-A","fancoil":"DCO 5 - 603","voltage":null,"compressor":"ROTARY","price":22950,"extra":null},
+        {"btu":25548,"cfm":800,"seer":13.34,"model":"CM-255-A / DCO 5 - 803","condensing":"CM-255-A","fancoil":"DCO 5 - 803","voltage":null,"compressor":"ROTARY","price":28900,"extra":null},
+        {"btu":25281,"cfm":800,"seer":13.65,"model":"CM-255-B / DCO 5 - 803","condensing":"CM-255-B","fancoil":"DCO 5 - 803","voltage":null,"compressor":"ROTARY","price":28550,"extra":null},
+        {"btu":30097,"cfm":950,"seer":12.81,"model":"CR-305 A / DCO 5 - 1000","condensing":"CR-305 A","fancoil":"DCO 5 - 1000","voltage":null,"compressor":"ROTARY","price":37250,"extra":null},
+        {"btu":36045,"cfm":1200,"seer":13.12,"model":"CR-365 A / DCO 5 - 1200","condensing":"CR-365 A","fancoil":"DCO 5 - 1200","voltage":"220V","compressor":"ROTARY","price":45550,"extra":null},
+        {"btu":36009,"cfm":1200,"seer":13.12,"model":"CR-365 - 3 / DCO 5 - 1200","condensing":"CR-365 - 3","fancoil":"DCO 5 - 1200","voltage":"380V","compressor":"ROTARY","price":46950,"extra":null},
+        {"btu":40147,"cfm":1400,"seer":13.06,"model":"CR-405 / DCO 5 - 1350","condensing":"CR-405","fancoil":"DCO 5 - 1350","voltage":"220V","compressor":"SCROLL","price":50100,"extra":null},
+        {"btu":40727,"cfm":1400,"seer":12.87,"model":"CR-405-3 / DCO 5 - 1350","condensing":"CR-405-3","fancoil":"DCO 5 - 1350","voltage":"380V","compressor":"ROTARY","price":50650,"extra":null}
+      ] }
+  ],
+  "warranty": ["คอมเพรสเซอร์รับประกัน 5 ปี", "อะไหล่และอุปกรณ์รับประกัน 2 ปี"],
+  "notes": [
+    "ควบคุมการทำงานด้วยรีโมทไร้สาย AUTOSWING",
+    "อุปกรณ์ในคอนเดนซิ่งประกอบด้วย แมกเนตริก, ไดเออร์ และ เซอร์วิสวาล์ว",
+    "มีน้ำยา R32 บรรจุในเครื่อง Condensing Unit",
+    "หัวฉีดน้ำยาอยู่ที่ Condensing ทุกรุ่น",
+    "FANCOIL ฟินคอล์ยใช้แบบ บลูฟิน (BLUE FIN)",
+    "FANCOIL ท่อออกด้านขวา (หันหน้าเข้าตัวแอร์)",
+    "ไทม์เมอร์มีอยู่ในตัวรีโมทแล้ว",
+    "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+    "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+    "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+    "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+    "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+  ]
+}

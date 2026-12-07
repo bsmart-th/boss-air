@@ -1,0 +1,204 @@
+{
+ "pdfPage": 60,
+ "priceListPage": 20,
+ "titleTh": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ยต่อท่อดักส์แบบแขวน (CR/DHDF) มอก. น้ำยา R 32",
+ "energyLabel": null,
+ "refrigerant": "R32",
+ "inverter": false,
+ "tables": [
+  {
+   "heading": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ยต่อท่อดักส์แบบแขวน (CR/DHDF) มอก. น้ำยา R 32 — คอมโรตารี่ ราคาสุทธิ",
+   "columns": [
+    "BTU",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 18100,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 18 / DHDF - 18",
+     "condensing": "CR 18",
+     "fancoil": "DHDF - 18",
+     "voltage": null,
+     "compressor": "ROTARY",
+     "price": 19550,
+     "extra": null
+    },
+    {
+     "btu": 25000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 25 / DHDF - 25",
+     "condensing": "CR 25",
+     "fancoil": "DHDF - 25",
+     "voltage": null,
+     "compressor": "ROTARY",
+     "price": 23600,
+     "extra": null
+    },
+    {
+     "btu": 30000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 30 / DHDF- 30",
+     "condensing": "CR 30",
+     "fancoil": "DHDF- 30",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 26850,
+     "extra": null
+    },
+    {
+     "btu": 30000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 30-3 / DHDF- 30",
+     "condensing": "CR 30-3",
+     "fancoil": "DHDF- 30",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 27900,
+     "extra": null
+    },
+    {
+     "btu": 32400,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 33 / DHDF- 33",
+     "condensing": "CR 33",
+     "fancoil": "DHDF- 33",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 27350,
+     "extra": null
+    },
+    {
+     "btu": 32400,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 33 - 3 / DHDF- 33",
+     "condensing": "CR 33 - 3",
+     "fancoil": "DHDF- 33",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 28500,
+     "extra": null
+    },
+    {
+     "btu": 36200,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 36 / DHDF - 36",
+     "condensing": "CR 36",
+     "fancoil": "DHDF - 36",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 31100,
+     "extra": null
+    },
+    {
+     "btu": 36200,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 36 - 3 / DHDF - 36",
+     "condensing": "CR 36 - 3",
+     "fancoil": "DHDF - 36",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 32750,
+     "extra": null
+    },
+    {
+     "btu": 40300,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 40 / DHDF - 40",
+     "condensing": "CR 40",
+     "fancoil": "DHDF - 40",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 37250,
+     "extra": null
+    },
+    {
+     "btu": 40300,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 40 - 3 / DHDF - 40",
+     "condensing": "CR 40 - 3",
+     "fancoil": "DHDF - 40",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 38100,
+     "extra": null
+    }
+   ]
+  },
+  {
+   "heading": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ยต่อท่อดักส์แบบแขวน (CR/DHDF) น้ำยา R 32 — คอมสโครล ราคาสุทธิ",
+   "columns": [
+    "BTU",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 45000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 45 / DHDF - 45",
+     "condensing": "CR 45",
+     "fancoil": "DHDF - 45",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 39750,
+     "extra": null
+    },
+    {
+     "btu": 48000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 48 / DHDF - 48",
+     "condensing": "CR 48",
+     "fancoil": "DHDF - 48",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 40500,
+     "extra": null
+    },
+    {
+     "btu": 60900,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 60 / DHDF- 60",
+     "condensing": "CR 60",
+     "fancoil": "DHDF- 60",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 44750,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "รับประกันคอมเพรสเซอร์ อะไหล่ และอุปกรณ์ 1 ปี"
+ ],
+ "notes": [
+  "ราคาไม่รวมอุปกรณ์ควบคุมอุณหภูมิ",
+  "อุปกรณ์ที่ใส่ในคอนเดนซิ่ง (มีน้ำยา R 32 บรรจุในเครื่อง Condensing Unit)",
+  ": คอมโรตารี่ ขนาด 18,100 - 40,300 BTU. (220 V.) มีแมกเนตริก, ไดเออร์ และ เซอร์วิสวาล์ว",
+  ": คอมโรตารี่ ขนาด 30,000 - 40,300 BTU. (380 V.) มีแมกเนตริก, Phase Protection, ไดเออร์ และ เซอร์วิสวาล์ว",
+  ": คอม SCROLL ขนาด 45,000 - 60,900 BTU. (380V.) มี แมกเนตริก, Phase Protection, ไฮ-โลเพรสเซอร์, ไดเออร์ และเซอร์วิสวาล์ว",
+  "หัวฉีดน้ำยาอยู่ที่ FANCOIL (ใช้ก๊าซไนโตรเจน)",
+  "FANCOIL ฟินคอล์ยใช้แบบ บลูฟิน (BLUE FIN)",
+  "FANCOIL ท่อออกด้านขวา (หันหน้าเข้าตัวแอร์)",
+  "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

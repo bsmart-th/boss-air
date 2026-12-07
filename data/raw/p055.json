@@ -1,0 +1,203 @@
+{
+ "pdfPage": 55,
+ "priceListPage": 19,
+ "titleTh": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ยแบบตู้ตั้งพื้น (CR/DQM) มอก. น้ำยา R 32",
+ "energyLabel": null,
+ "refrigerant": "R32",
+ "inverter": false,
+ "tables": [
+  {
+   "heading": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ยแบบตู้ตั้งพื้น (CR/DQM) มอก. น้ำยา R 32 — คอมโรตารี่ ราคาสุทธิ",
+   "columns": [
+    "BTU",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 18700,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 18 / DQM - 18",
+     "condensing": "CR 18",
+     "fancoil": "DQM - 18",
+     "voltage": null,
+     "compressor": "ROTARY",
+     "price": 24150,
+     "extra": null
+    },
+    {
+     "btu": 25900,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 25 / DQM - 25",
+     "condensing": "CR 25",
+     "fancoil": "DQM - 25",
+     "voltage": null,
+     "compressor": "ROTARY",
+     "price": 27300,
+     "extra": null
+    },
+    {
+     "btu": 30000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 30 / DQM - 30",
+     "condensing": "CR 30",
+     "fancoil": "DQM - 30",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 33400,
+     "extra": null
+    },
+    {
+     "btu": 30000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 30-3 / DQM - 30",
+     "condensing": "CR 30-3",
+     "fancoil": "DQM - 30",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 34450,
+     "extra": null
+    },
+    {
+     "btu": 32400,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 33 / DQM - 33",
+     "condensing": "CR 33",
+     "fancoil": "DQM - 33",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 33550,
+     "extra": null
+    },
+    {
+     "btu": 32400,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 33 - 3 / DQM - 33",
+     "condensing": "CR 33 - 3",
+     "fancoil": "DQM - 33",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 34700,
+     "extra": null
+    },
+    {
+     "btu": 36200,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 36 / DQM - 36",
+     "condensing": "CR 36",
+     "fancoil": "DQM - 36",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 36500,
+     "extra": null
+    },
+    {
+     "btu": 36200,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 36 - 3 / DQM - 36",
+     "condensing": "CR 36 - 3",
+     "fancoil": "DQM - 36",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 38150,
+     "extra": null
+    },
+    {
+     "btu": 40300,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 40 / DQM - 40",
+     "condensing": "CR 40",
+     "fancoil": "DQM - 40",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 40000,
+     "extra": null
+    },
+    {
+     "btu": 40300,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 40 - 3 / DQM - 40",
+     "condensing": "CR 40 - 3",
+     "fancoil": "DQM - 40",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 40850,
+     "extra": null
+    }
+   ]
+  },
+  {
+   "heading": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ยแบบตู้ตั้งพื้น (CR/DQM) (R 32) — คอมสโครล ราคาสุทธิ",
+   "columns": [
+    "BTU",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 45000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 45 / DQM 45",
+     "condensing": "CR 45",
+     "fancoil": "DQM 45",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 44400,
+     "extra": null
+    },
+    {
+     "btu": 48000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 48 / DQM 48",
+     "condensing": "CR 48",
+     "fancoil": "DQM 48",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 44700,
+     "extra": null
+    },
+    {
+     "btu": 60900,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 60 / DQM 60",
+     "condensing": "CR 60",
+     "fancoil": "DQM 60",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 49450,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "รับประกันคอมเพรสเซอร์ อะไหล่ และอุปกรณ์ 1 ปี"
+ ],
+ "notes": [
+  "ควบคุมการทำงานที่หน้าเครื่อง และรีโมทไร้สาย",
+  "อุปกรณ์ที่ใส่ในคอนเดนซิ่ง (มีน้ำยา R 32 บรรจุในเครื่อง Condensing Unit)",
+  ": คอมโรตารี่ ขนาด 18,700 - 40,300 BTU. (220 V.) มีแมกเนตริก, ไดเออร์ และ เซอร์วิสวาล์ว",
+  ": คอมโรตารี่ ขนาด 30,000 - 40,300 BTU. (380 V.) มีแมกเนตริก, Phase Protection, ไดเออร์ และ เซอร์วิสวาล์ว",
+  ": คอม SCROLL ขนาด 45,000 - 60,900 BTU. (380V.) มีแมกเนตริก, Phase Protection, ไฮ-โลเพรสเซอร์, ไดเออร์ และเซอร์วิสวาล์ว",
+  "หัวฉีดน้ำยาอยู่ที่ FANCOIL (ใช้ก๊าซไนโตรเจน)",
+  "หน้ากากปรับส่ายทิศทางลมแบบอัตโนมัติ (AUTOSWING)",
+  "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

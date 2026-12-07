@@ -1,0 +1,236 @@
+{
+ "pdfPage": 14,
+ "priceListPage": 6,
+ "titleTh": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยรุ่นตั้งพื้น / แขวนเพดาน (น้ำยา R 32)",
+ "energyLabel": "เบอร์ 5",
+ "refrigerant": "R32",
+ "inverter": false,
+ "tables": [
+  {
+   "heading": null,
+   "columns": [
+    "BTU",
+    "CFM",
+    "SEER",
+    "MODEL",
+    "VOLTAGE",
+    "COMPRESSOR",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 13329,
+     "cfm": 400,
+     "seer": 13.71,
+     "model": "CM-125-A / DCR 5 - 403",
+     "condensing": "CM-125-A",
+     "fancoil": "DCR 5 - 403",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 14800,
+     "extra": null
+    },
+    {
+     "btu": 19038,
+     "cfm": 600,
+     "seer": 13.7,
+     "model": "CM-185-A / DCR 5 - 603",
+     "condensing": "CM-185-A",
+     "fancoil": "DCR 5 - 603",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 19000,
+     "extra": null
+    },
+    {
+     "btu": 26166,
+     "cfm": 800,
+     "seer": 13.33,
+     "model": "CM-255-A / DCR 5 - 803",
+     "condensing": "CM-255-A",
+     "fancoil": "DCR 5 - 803",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 24800,
+     "extra": null
+    },
+    {
+     "btu": 25354,
+     "cfm": 800,
+     "seer": 13.38,
+     "model": "CM-255-B / DCR 5 - 803",
+     "condensing": "CM-255-B",
+     "fancoil": "DCR 5 - 803",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 24000,
+     "extra": null
+    },
+    {
+     "btu": 31200,
+     "cfm": 1000,
+     "seer": 13.0,
+     "model": "CR-305 A / DCR 5 - 1000",
+     "condensing": "CR-305 A",
+     "fancoil": "DCR 5 - 1000",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 33150,
+     "extra": null
+    },
+    {
+     "btu": 33463,
+     "cfm": 1100,
+     "seer": 12.59,
+     "model": "CR-325 / DCR 5 - 1100",
+     "condensing": "CR-325",
+     "fancoil": "DCR 5 - 1100",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 34850,
+     "extra": null
+    },
+    {
+     "btu": 36100,
+     "cfm": 1300,
+     "seer": 13.39,
+     "model": "CR-365 A / DCR 5 - 1201",
+     "condensing": "CR-365 A",
+     "fancoil": "DCR 5 - 1201",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 41200,
+     "extra": null
+    },
+    {
+     "btu": 36234,
+     "cfm": 1200,
+     "seer": 13.94,
+     "model": "CR-365 A / DCR 5 - 1205",
+     "condensing": "CR-365 A",
+     "fancoil": "DCR 5 - 1205",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 38950,
+     "extra": null
+    },
+    {
+     "btu": 36000,
+     "cfm": 1350,
+     "seer": 13.12,
+     "model": "CR-365-3 / DCR 5 - 1202",
+     "condensing": "CR-365-3",
+     "fancoil": "DCR 5 - 1202",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 43000,
+     "extra": null
+    },
+    {
+     "btu": 40156,
+     "cfm": 1400,
+     "seer": 12.83,
+     "model": "CR-405 / DCR 5 - 1350",
+     "condensing": "CR-405",
+     "fancoil": "DCR 5 - 1350",
+     "voltage": "220V",
+     "compressor": "SCROLL",
+     "price": 46150,
+     "extra": null
+    },
+    {
+     "btu": 40173,
+     "cfm": 1350,
+     "seer": 12.87,
+     "model": "CR-405 / DCR 5 - 1351",
+     "condensing": "CR-405",
+     "fancoil": "DCR 5 - 1351",
+     "voltage": "220V",
+     "compressor": "SCROLL",
+     "price": 43900,
+     "extra": null
+    },
+    {
+     "btu": 40000,
+     "cfm": 1400,
+     "seer": 12.85,
+     "model": "CR-405-3 / DCR 5 - 1350",
+     "condensing": "CR-405-3",
+     "fancoil": "DCR 5 - 1350",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 46700,
+     "extra": null
+    },
+    {
+     "btu": 46877,
+     "cfm": 1500,
+     "seer": 10.44,
+     "model": "CR-455-3 / DCR 5 - 1500",
+     "condensing": "CR-455-3",
+     "fancoil": "DCR 5 - 1500",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 44200,
+     "extra": null
+    },
+    {
+     "btu": 48030,
+     "cfm": 1600,
+     "seer": 10.55,
+     "model": "CR-485-3 / DCR 5 - 1600",
+     "condensing": "CR-485-3",
+     "fancoil": "DCR 5 - 1600",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 46700,
+     "extra": null
+    },
+    {
+     "btu": 56025,
+     "cfm": 1800,
+     "seer": 10.4,
+     "model": "CR-565-3 / DCR 5 - 1800",
+     "condensing": "CR-565-3",
+     "fancoil": "DCR 5 - 1800",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 50050,
+     "extra": null
+    },
+    {
+     "btu": 61416,
+     "cfm": 2000,
+     "seer": 10.48,
+     "model": "CR-605-3 / DCR 5 - 2000",
+     "condensing": "CR-605-3",
+     "fancoil": "DCR 5 - 2000",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 55550,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "คอมเพรสเซอร์รับประกัน 5 ปี",
+  "อะไหล่และอุปกรณ์รับประกัน 2 ปี"
+ ],
+ "notes": [
+  "ราคาดังกล่าวควบคุมอุณหภูมิเป็นรีโมทมีสาย กรณีเพิ่มตัวยิงไร้สาย เพิ่มตัวละ 500 บาท",
+  "อุปกรณ์ในคอนเดนซิ่งประกอบด้วย แมกเนตริก, ไดเออร์ และ เซอร์วิสวาล์ว",
+  "มีน้ำยา R32 บรรจุในเครื่อง Condensing Unit",
+  "แฟนคอล์ยทุกขนาดมีแผ่นฟอกอากาศ",
+  "หัวฉีดน้ำยาอยู่ที่ Condensing (ขนาด 13,329.00 - 40,173.00 BTU.)",
+  "หัวฉีดน้ำยาอยู่ที่ Fancoil (ขนาด 46,877.00 - 61,416.00 BTU.)",
+  "FANCOIL ฟินคอล์ยใช้แบบ บลูฟิน (BLUE FIN)",
+  "FANCOIL ท่อออกด้านขวา (หันหน้าเข้าตัวแอร์)",
+  "ไทม์เมอร์มีอยู่ในตัวรีโมทแล้ว",
+  "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

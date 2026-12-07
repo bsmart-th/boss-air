@@ -1,0 +1,229 @@
+{
+ "pdfPage": 73,
+ "priceListPage": 25,
+ "titleTh": "PACKAGED AIR COOLED CHILLER (OAC) (น้ำยา R410a)",
+ "energyLabel": null,
+ "refrigerant": "R410a",
+ "inverter": false,
+ "tables": [
+  {
+   "heading": null,
+   "columns": [
+    "BTU",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 35300,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 36 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "220V",
+     "compressor": "SCROLL",
+     "price": 95600,
+     "extra": null
+    },
+    {
+     "btu": 35300,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 36 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 96700,
+     "extra": null
+    },
+    {
+     "btu": 47900,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 48 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 114650,
+     "extra": null
+    },
+    {
+     "btu": 61000,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 60 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 142400,
+     "extra": null
+    },
+    {
+     "btu": 80100,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 80 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 201650,
+     "extra": null
+    },
+    {
+     "btu": 107000,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 100 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 240000,
+     "extra": null
+    },
+    {
+     "btu": 123000,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 120 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 249300,
+     "extra": null
+    },
+    {
+     "btu": 157000,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 150 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 323100,
+     "extra": null
+    },
+    {
+     "btu": 213000,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 200 - 2 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 398600,
+     "extra": "2 เซอร์กิต"
+    },
+    {
+     "btu": 246000,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 250 - 2 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 488800,
+     "extra": "2 เซอร์กิต"
+    },
+    {
+     "btu": 314000,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 300 - 2 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 525050,
+     "extra": "2 เซอร์กิต"
+    },
+    {
+     "btu": 409500,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 400 - 2 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 630650,
+     "extra": "2 เซอร์กิต"
+    },
+    {
+     "btu": 409500,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 400 - 4 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 731300,
+     "extra": "4 เซอร์กิต"
+    },
+    {
+     "btu": 500000,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 500 - 2 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 806800,
+     "extra": "2 เซอร์กิต"
+    },
+    {
+     "btu": 500000,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 500 - 4 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 849700,
+     "extra": "4 เซอร์กิต"
+    },
+    {
+     "btu": 620000,
+     "cfm": null,
+     "seer": null,
+     "model": "OAC 600 - 4 Z",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 1050450,
+     "extra": "4 เซอร์กิต"
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "รับประกันคอมเพรสเซอร์ อะไหล่และอุปกรณ์ 1 ปี"
+ ],
+ "notes": [
+  "รับประกันคอมเพรสเซอร์ อะไหล่และอุปกรณ์ 1 ปี",
+  "ใช้คอมเพรสเซอร์แบบ SCROLL",
+  "อุปกรณ์ที่ใส่ในตัวแอร์ประกอบด้วย Magnatic Contactor, Filter Drier, Timer, Hi - Low Pressure, Service Valve, Phase Protection, Electronic Thermostats, Defrost Temperater Control.",
+  "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "เครื่องปรับอากาศขนาด 61,000 บีทียู ขึ้นไป ราคาไม่รวมค่ารถยก (กรณีส่งในเขตกรุงเทพ และปริมณฑลคิดค่ารถยก ชุดละ 5,000 บาท)",
+  "ราคาดังกล่าวในตัวเครื่องไม่มีน้ำยาในระบบ",
+  "ราคาดังกล่าวไม่รวมค่า START UP",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ],
+ "modelColumnHeading": "MODEL AIRCOOL CHILER"
+}

@@ -1,0 +1,71 @@
+{
+ "pdfPage": 6,
+ "priceListPage": 2,
+ "titleTh": "เครื่องปรับอากาศแบบติดผนัง INVERTER (CM-DM FIV,FIVA) รีโมทไร้สาย AUTOSWING  (น้ำยา R32)",
+ "energyLabel": "เบอร์ 5",
+ "refrigerant": "R32",
+ "inverter": true,
+ "tables": [
+  {
+   "heading": null,
+   "columns": [
+    "BTU",
+    "CFM",
+    "SEER",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 9920,
+     "cfm": 350,
+     "seer": 15.63,
+     "model": "CM-095 FIV / DM-095 FIV",
+     "condensing": "CM-095 FIV",
+     "fancoil": "DM-095 FIV",
+     "voltage": null,
+     "compressor": null,
+     "price": 11400,
+     "extra": null
+    },
+    {
+     "btu": 12574,
+     "cfm": 350,
+     "seer": 15.73,
+     "model": "CM-125 FIV / DM-125 FIV",
+     "condensing": "CM-125 FIV",
+     "fancoil": "DM-125 FIV",
+     "voltage": null,
+     "compressor": null,
+     "price": 12000,
+     "extra": null
+    },
+    {
+     "btu": 18234,
+     "cfm": 435,
+     "seer": 18.77,
+     "model": "CM-185 FIVA / DM-185 FIVA",
+     "condensing": "CM-185 FIVA",
+     "fancoil": "DM-185 FIVA",
+     "voltage": null,
+     "compressor": null,
+     "price": 19000,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "คอมเพรสเซอร์รับประกัน 5 ปี",
+  "อะไหล่และอุปกรณ์รับประกัน 2 ปี"
+ ],
+ "notes": [
+  "รีโมทไร้สาย AUTOSWING",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ขนาด 9,920 - 18,234 Btu. มีท่อสำเร็จความยาว 4 เมตร",
+  "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

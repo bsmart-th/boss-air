@@ -1,0 +1,43 @@
+{
+  "pdfPage": 46,
+  "priceListPage": 16,
+  "titleTh": "เครื่องปรับอากาศแบบคอล์ยเปลือยฝังในฝ้า (น้ำยา R32)",
+  "energyLabel": "เบอร์ 5",
+  "refrigerant": "R32",
+  "inverter": false,
+  "tables": [
+    { "heading": null,
+      "columns": ["BTU","CFM","SEER","MODEL","PRICE"],
+      "rows": [
+        {"btu":13814,"cfm":400,"seer":14.17,"model":"CM-125-A / DHD 5 - 403","condensing":"CM-125-A","fancoil":"DHD 5 - 403","voltage":null,"compressor":"ROTARY","price":13100,"extra":null},
+        {"btu":18783,"cfm":600,"seer":13.56,"model":"CM-185-A / DHD 5 - 603","condensing":"CM-185-A","fancoil":"DHD 5 - 603","voltage":null,"compressor":"ROTARY","price":17350,"extra":null},
+        {"btu":26107,"cfm":800,"seer":13.26,"model":"CM-255-A / DHD 5 - 803","condensing":"CM-255-A","fancoil":"DHD 5 - 803","voltage":null,"compressor":"ROTARY","price":22150,"extra":null},
+        {"btu":25207,"cfm":800,"seer":13.34,"model":"CM-255-B / DHD 5 - 803","condensing":"CM-255-B","fancoil":"DHD 5 - 803","voltage":null,"compressor":"ROTARY","price":21300,"extra":null},
+        {"btu":31100,"cfm":1000,"seer":13.10,"model":"CR-305 A / DHD 5 - 1000","condensing":"CR-305 A","fancoil":"DHD 5 - 1000","voltage":null,"compressor":"ROTARY","price":31250,"extra":null},
+        {"btu":36000,"cfm":1300,"seer":13.39,"model":"CR-365 A / DHD 5 - 1201","condensing":"CR-365 A","fancoil":"DHD 5 - 1201","voltage":"220V","compressor":"ROTARY","price":37700,"extra":null},
+        {"btu":36300,"cfm":1350,"seer":13.25,"model":"CR-365-3 / DHD 5 - 1202","condensing":"CR-365-3","fancoil":"DHD 5 - 1202","voltage":"380V","compressor":"ROTARY","price":39200,"extra":null},
+        {"btu":40150,"cfm":1400,"seer":12.86,"model":"CR-405 / DHD 5 - 1350","condensing":"CR-405","fancoil":"DHD 5 - 1350","voltage":"220V","compressor":"SCROLL","price":42400,"extra":null},
+        {"btu":40200,"cfm":1400,"seer":12.93,"model":"CR-405-3 / DHD 5 - 1350","condensing":"CR-405-3","fancoil":"DHD 5 - 1350","voltage":"380V","compressor":"ROTARY","price":42950,"extra":null},
+        {"btu":47021,"cfm":1500,"seer":10.48,"model":"CR-455-3 / DHD 5 - 1500","condensing":"CR-455-3","fancoil":"DHD 5 - 1500","voltage":"380V","compressor":"SCROLL","price":40750,"extra":null},
+        {"btu":48084,"cfm":1600,"seer":10.58,"model":"CR-485-3 / DHD 5 - 1600","condensing":"CR-485-3","fancoil":"DHD 5 - 1600","voltage":"380V","compressor":"SCROLL","price":42700,"extra":null},
+        {"btu":56161,"cfm":1800,"seer":10.48,"model":"CR-565-3 / DHD 5 - 1800","condensing":"CR-565-3","fancoil":"DHD 5 - 1800","voltage":"380V","compressor":"SCROLL","price":46400,"extra":null},
+        {"btu":61416,"cfm":2000,"seer":10.51,"model":"CR-605-3 / DHD 5 - 2000","condensing":"CR-605-3","fancoil":"DHD 5 - 2000","voltage":"380V","compressor":"SCROLL","price":51550,"extra":null}
+      ] }
+  ],
+  "warranty": ["คอมเพรสเซอร์รับประกัน 5 ปี", "อะไหล่และอุปกรณ์รับประกัน 2 ปี"],
+  "notes": [
+    "ราคาดังกล่าวควบคุมอุณหภูมิเป็นรีโมทมีสาย กรณีเพิ่มตัวยิงไร้สาย เพิ่มตัวละ 500 บาท",
+    "อุปกรณ์ในคอนเดนซิ่งประกอบด้วย แมกเนตริก, ไดเออร์ และ เซอร์วิสวาล์ว",
+    "มีน้ำยา R32 บรรจุในเครื่อง Condensing Unit",
+    "หัวฉีดน้ำยาอยู่ที่ Condensing (ขนาด 13,814.00 - 40,200.00 BTU.)",
+    "หัวฉีดน้ำยาอยู่ที่ Fancoil (ขนาด 47,021.00 - 61,416.00 BTU.)",
+    "FANCOIL ฟินคอล์ยใช้แบบ บลูฟิน (BLUE FIN)",
+    "FANCOIL ท่อออกด้านขวา (หันหน้าเข้าตัวแอร์)",
+    "ไทม์เมอร์มีอยู่ในตัวรีโมทแล้ว",
+    "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+    "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+    "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+    "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+    "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+  ]
+}

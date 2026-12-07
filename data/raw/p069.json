@@ -1,0 +1,140 @@
+{
+ "pdfPage": 69,
+ "priceListPage": 23,
+ "titleTh": "สำหรับเครื่องปรับอากาศแบบแยกส่วนขนาดใหญ่แบบตู้ตั้งพื้น (OAB / IQSY) (น้ำยา R410a)",
+ "energyLabel": null,
+ "refrigerant": "R410a",
+ "inverter": false,
+ "tables": [
+  {
+   "heading": null,
+   "columns": [
+    "BTU",
+    "CFM",
+    "FANCOIL UNIT",
+    "FANCOIL PRICE",
+    "CONDENSING UNIT",
+    "CONDENSING PRICE",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 78000,
+     "cfm": 2600,
+     "seer": null,
+     "model": "OAB 80 / IQSY 80",
+     "condensing": "OAB 80",
+     "fancoil": "IQSY 80",
+     "voltage": null,
+     "compressor": "SCROLL",
+     "price": 81550,
+     "extra": "(1 เซอร์กิต)",
+     "fancoilPrice": 31300,
+     "condensingPrice": 50250
+    },
+    {
+     "btu": 107000,
+     "cfm": 3200,
+     "seer": null,
+     "model": "OAB 100 / IQSY 100",
+     "condensing": "OAB 100",
+     "fancoil": "IQSY 100",
+     "voltage": null,
+     "compressor": "SCROLL",
+     "price": 91800,
+     "extra": "(1 เซอร์กิต)",
+     "fancoilPrice": 35000,
+     "condensingPrice": 56800
+    },
+    {
+     "btu": 123000,
+     "cfm": 4000,
+     "seer": null,
+     "model": "OAB 125 / IQSY 125",
+     "condensing": "OAB 125",
+     "fancoil": "IQSY 125",
+     "voltage": null,
+     "compressor": "SCROLL",
+     "price": 111700,
+     "extra": "(1 เซอร์กิต)",
+     "fancoilPrice": 38550,
+     "condensingPrice": 73150
+    },
+    {
+     "btu": 157000,
+     "cfm": 4800,
+     "seer": null,
+     "model": "OAB 150 / IQSY 150",
+     "condensing": "OAB 150",
+     "fancoil": "IQSY 150",
+     "voltage": null,
+     "compressor": "SCROLL",
+     "price": 129900,
+     "extra": "(1 เซอร์กิต)",
+     "fancoilPrice": 46250,
+     "condensingPrice": 83650
+    },
+    {
+     "btu": 213000,
+     "cfm": 6600,
+     "seer": null,
+     "model": "OAB 200 / IQSY 200",
+     "condensing": "OAB 200",
+     "fancoil": "IQSY 200",
+     "voltage": null,
+     "compressor": "SCROLL",
+     "price": 178850,
+     "extra": "(1 เซอร์กิต)",
+     "fancoilPrice": 66200,
+     "condensingPrice": 112650
+    },
+    {
+     "btu": 246000,
+     "cfm": 7000,
+     "seer": null,
+     "model": "OAB 250 / IQSY 250",
+     "condensing": "OAB 250",
+     "fancoil": "IQSY 250",
+     "voltage": null,
+     "compressor": "SCROLL",
+     "price": 215450,
+     "extra": "(1 เซอร์กิต)",
+     "fancoilPrice": 67900,
+     "condensingPrice": 147550
+    },
+    {
+     "btu": 314000,
+     "cfm": 8000,
+     "seer": null,
+     "model": "OAB 300 / IQSY 300",
+     "condensing": "OAB 300",
+     "fancoil": "IQSY 300",
+     "voltage": null,
+     "compressor": "SCROLL",
+     "price": 267500,
+     "extra": "(1 เซอร์กิต)",
+     "fancoilPrice": 75700,
+     "condensingPrice": 191800
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "ใช้คอมเพรสเซอร์แบบ SCROLL รับประกัน 1 ปี",
+  "อะไหล่ และ อุปกรณ์ รับประกัน 1 ปี"
+ ],
+ "notes": [
+  "อุปกรณ์ในคอนเดนซิ่งประกอบด้วย",
+  ": แมกเนตริกพร้อมโอเวอร์โหลด, Phase Protection, เซอร์วิสวาล์ว ไฮ - โล เพรสเซอร์สวิทซ์ และ ไทม์เมอร์",
+  ": แฟนคอล์ยทุกตัวมี Expansion Valve",
+  ": แฟนคอล์ยเป็นแบบลมดูดผ่านคอล์ย (Draw Through)",
+  "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงตัวแทนจำหน่าย",
+  "เครื่องปรับอากาศขนาด 157,000 บีทียู ขึ้นไป ราคาไม่รวมค่ารถยก(กรณีส่งในเขตกรุงเทพ และปริมณฑลคิดค่ารถยก ชุดละ 5,000บาท)",
+  "ราคาดังกล่าวในตัวเครื่องไม่มีน้ำยาในระบบ /ไม่มีไดเออร์",
+  "ราคาดังกล่าวไม่รวมค่า START UP",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

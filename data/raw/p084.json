@@ -1,0 +1,55 @@
+{
+ "pdfPage": 84,
+ "priceListPage": 28,
+ "titleTh": "เครื่องฟอกอากาศ \"STAR-AIRE\" เครื่องฟอกอากาศ",
+ "energyLabel": null,
+ "refrigerant": null,
+ "inverter": false,
+ "tables": [
+  {
+   "heading": null,
+   "columns": [
+    "CFM",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": null,
+     "cfm": 250,
+     "seer": null,
+     "model": "VAPM 400 PCM",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 15300,
+     "extra": "(PRE FILTER BON FILTER , MED FILTER) , UV Lamp"
+    },
+    {
+     "btu": null,
+     "cfm": 137,
+     "seer": null,
+     "model": "H1V3",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 5300,
+     "extra": "(PRE FILTER ) , Ionizer"
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "รับประกัน อะไหล่และอุปกรณ์ 1 ปี"
+ ],
+ "notes": [
+  "รับประกัน อะไหล่และอุปกรณ์ 1 ปี",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ],
+ "priceColumnHeading": "ราคาสุทธิ"
+}

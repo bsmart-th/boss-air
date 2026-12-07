@@ -1,0 +1,83 @@
+{
+ "pdfPage": 76,
+ "priceListPage": 26,
+ "titleTh": "ม่านอากาศ \"STAR-AIRE\" (AIR CURTAIN)",
+ "energyLabel": null,
+ "refrigerant": null,
+ "inverter": false,
+ "tables": [
+  {
+   "heading": null,
+   "columns": [
+    "LENGTH_CM",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": null,
+     "cfm": null,
+     "seer": null,
+     "model": "MAS 900  H",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 11050,
+     "extra": "90 cm",
+     "lengthCm": 90
+    },
+    {
+     "btu": null,
+     "cfm": null,
+     "seer": null,
+     "model": "MAS 1200 H",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 12400,
+     "extra": "120 cm",
+     "lengthCm": 120
+    },
+    {
+     "btu": null,
+     "cfm": null,
+     "seer": null,
+     "model": "MAS 1500 H",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 13600,
+     "extra": "150 cm",
+     "lengthCm": 150
+    },
+    {
+     "btu": null,
+     "cfm": null,
+     "seer": null,
+     "model": "MAS 1800 H",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 15000,
+     "extra": "180 cm",
+     "lengthCm": 180
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "รับประกันอะไหล่และอุปกรณ์ 1 ปี"
+ ],
+ "notes": [
+  "รับประกันอะไหล่และอุปกรณ์ 1 ปี",
+  "ควบคุมการทำงานด้วยรีโมทไร้สาย",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

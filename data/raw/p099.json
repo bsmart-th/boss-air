@@ -1,0 +1,117 @@
+{
+ "pdfPage": 99,
+ "kind": "accessory_price_sheet",
+ "titleTh": "รายละเอียดอักษรย่อของอุปกรณ์ในเครื่องปรับอากาศ ยี่ห้อ \"STAR-Aire\"",
+ "abbreviations": [
+  {
+   "no": 1,
+   "code": "M",
+   "th": "แมกเนตริกคอนเทคเตอร์",
+   "en": "MAGNATIC CONTACTOR"
+  },
+  {
+   "no": 2,
+   "code": "T",
+   "th": "ไทม์เมอร์",
+   "en": "TIMER"
+  },
+  {
+   "no": 3,
+   "code": "D",
+   "th": "ดรายเออร์",
+   "en": "FILTER DRIER"
+  },
+  {
+   "no": 4,
+   "code": "R",
+   "th": "รีเรย์",
+   "en": "RELAY"
+  },
+  {
+   "no": 5,
+   "code": "C",
+   "th": "แคปสตาร์ท",
+   "en": "START CAPACITOR"
+  },
+  {
+   "no": 6,
+   "code": "FV",
+   "th": "แฟล้นวาล์ว",
+   "en": "FRANGE VALVES"
+  },
+  {
+   "no": 7,
+   "code": "SV",
+   "th": "เซอร์วิสวาล์ว",
+   "en": "SERVICE VALVES"
+  },
+  {
+   "no": 8,
+   "code": "PR",
+   "th": "อุปกรณ์คุมเฟส",
+   "en": "PHASE RELAY"
+  },
+  {
+   "no": 9,
+   "code": "HLP",
+   "th": "ไฮ - โล เพรสเซอร์",
+   "en": "HI-LOW PRESSURE"
+  }
+ ],
+ "optionsHeading": "ในกรณีที่เพิ่ม ไฮ - โล เพรสเซอร์ ,Expansion Valve, Over - Under Voltage",
+ "options": [
+  {
+   "group": "ไฮ - โล เพรสเซอร์",
+   "item": "เครื่องปรับอากาศทุกขนาด ไฮ - โล เพรสเซอร์",
+   "btuMin": null,
+   "btuMax": null,
+   "pricePerSet": 600
+  },
+  {
+   "group": "Expansion Valve",
+   "item": "เครื่องปรับอากาศขนาด 12,500 - 20,000 บีทียู",
+   "btuMin": 12500,
+   "btuMax": 20000,
+   "pricePerSet": 1900
+  },
+  {
+   "group": "Expansion Valve",
+   "item": "เครื่องปรับอากาศขนาด 25,000 - 36,000 บีทียู",
+   "btuMin": 25000,
+   "btuMax": 36000,
+   "pricePerSet": 2500
+  },
+  {
+   "group": "Expansion Valve",
+   "item": "เครื่องปรับอากาศขนาด 38,000 - 60,000 บีทียู",
+   "btuMin": 38000,
+   "btuMax": 60000,
+   "pricePerSet": 3000
+  },
+  {
+   "group": "Over - Under Voltage",
+   "item": "W-OP 2 (1 Phase 220V.)",
+   "model": "W-OP 2",
+   "btuMin": null,
+   "btuMax": null,
+   "pricePerSet": 1900
+  },
+  {
+   "group": "Over - Under Voltage",
+   "item": "W-OP 4 (3 Phase 380V.)",
+   "model": "W-OP 4",
+   "btuMin": null,
+   "btuMax": null,
+   "pricePerSet": 3000
+  },
+  {
+   "group": "Over - Under Voltage",
+   "item": "W-PR 3 (Phase-reverse) แบบสลับสาย",
+   "model": "W-PR 3",
+   "btuMin": null,
+   "btuMax": null,
+   "pricePerSet": 3900
+  }
+ ],
+ "priceUnitTh": "เพิ่มชุดละ ... บาท"
+}

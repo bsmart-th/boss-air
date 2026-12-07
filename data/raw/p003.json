@@ -1,0 +1,83 @@
+{
+ "pdfPage": 3,
+ "priceListPage": 1,
+ "titleTh": "เครื่องปรับอากาศแบบติดผนัง รีโมทไร้สาย AUTOSWING  WALL TYPE  (น้ำยา R32)",
+ "energyLabel": "เบอร์ 5",
+ "refrigerant": "R32",
+ "inverter": false,
+ "tables": [
+  {
+   "heading": null,
+   "columns": [
+    "BTU",
+    "CFM",
+    "SEER",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 9500,
+     "cfm": 350,
+     "seer": 14.3,
+     "model": "CM - 095-A / DM - 095 -A",
+     "condensing": "CM - 095-A",
+     "fancoil": "DM - 095 -A",
+     "voltage": null,
+     "compressor": null,
+     "price": 8400,
+     "extra": null
+    },
+    {
+     "btu": 12600,
+     "cfm": 400,
+     "seer": 14.09,
+     "model": "CM - 125-A / DM - 125-A",
+     "condensing": "CM - 125-A",
+     "fancoil": "DM - 125-A",
+     "voltage": null,
+     "compressor": null,
+     "price": 9700,
+     "extra": null
+    },
+    {
+     "btu": 18532,
+     "cfm": 600,
+     "seer": 13.38,
+     "model": "CM - 185-B / DM - 185-B",
+     "condensing": "CM - 185-B",
+     "fancoil": "DM - 185-B",
+     "voltage": null,
+     "compressor": null,
+     "price": 13900,
+     "extra": null
+    },
+    {
+     "btu": 25058,
+     "cfm": 800,
+     "seer": 13.65,
+     "model": "CM - 255-B / DM - 255-B",
+     "condensing": "CM - 255-B",
+     "fancoil": "DM - 255-B",
+     "voltage": null,
+     "compressor": null,
+     "price": 18900,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "คอมเพรสเซอร์รับประกัน 10 ปี",
+  "อะไหล่และอุปกรณ์รับประกัน 2 ปี"
+ ],
+ "notes": [
+  "รีโมทไร้สาย AUTOSWING",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ขนาด 9,500 - 25,058 Btu. มีท่อสำเร็จความยาว 4 เมตร",
+  "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่ายแล้ว",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

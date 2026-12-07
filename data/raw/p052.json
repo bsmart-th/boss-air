@@ -1,0 +1,216 @@
+{
+ "pdfPage": 52,
+ "priceListPage": 18,
+ "titleTh": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ยเปลือยแบบฝังในฝ้า (CR/DHD) มอก. น้ำยา R 32",
+ "energyLabel": null,
+ "refrigerant": "R32",
+ "inverter": false,
+ "tables": [
+  {
+   "heading": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ยเปลือยแบบฝังในฝ้า (CR/DHD) มอก. น้ำยา R 32 — คอมโรตารี่ ราคาสุทธิ",
+   "columns": [
+    "BTU",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 13000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 12 / DHD - 400",
+     "condensing": "CR 12",
+     "fancoil": "DHD - 400",
+     "voltage": null,
+     "compressor": "ROTARY",
+     "price": 14550,
+     "extra": null
+    },
+    {
+     "btu": 18100,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 18 / DHD - 600",
+     "condensing": "CR 18",
+     "fancoil": "DHD - 600",
+     "voltage": null,
+     "compressor": "ROTARY",
+     "price": 18250,
+     "extra": null
+    },
+    {
+     "btu": 25000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 25 / DHD - 800",
+     "condensing": "CR 25",
+     "fancoil": "DHD - 800",
+     "voltage": null,
+     "compressor": "ROTARY",
+     "price": 22550,
+     "extra": null
+    },
+    {
+     "btu": 30000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 30 / DHD - 1000",
+     "condensing": "CR 30",
+     "fancoil": "DHD - 1000",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 26550,
+     "extra": null
+    },
+    {
+     "btu": 30000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 30-3 / DHD - 1000",
+     "condensing": "CR 30-3",
+     "fancoil": "DHD - 1000",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 27600,
+     "extra": null
+    },
+    {
+     "btu": 32400,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 33 / DHD - 1100",
+     "condensing": "CR 33",
+     "fancoil": "DHD - 1100",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 27500,
+     "extra": null
+    },
+    {
+     "btu": 32400,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 33 - 3 / DHD - 1100",
+     "condensing": "CR 33 - 3",
+     "fancoil": "DHD - 1100",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 28650,
+     "extra": null
+    },
+    {
+     "btu": 36200,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 36 / DHD - 1200",
+     "condensing": "CR 36",
+     "fancoil": "DHD - 1200",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 30900,
+     "extra": null
+    },
+    {
+     "btu": 36200,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 36 - 3 / DHD - 1200",
+     "condensing": "CR 36 - 3",
+     "fancoil": "DHD - 1200",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 32550,
+     "extra": null
+    },
+    {
+     "btu": 40300,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 40 / DHD - 1400",
+     "condensing": "CR 40",
+     "fancoil": "DHD - 1400",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 35500,
+     "extra": null
+    },
+    {
+     "btu": 40300,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 40 - 3 / DHD - 1400",
+     "condensing": "CR 40 - 3",
+     "fancoil": "DHD - 1400",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 36350,
+     "extra": null
+    }
+   ]
+  },
+  {
+   "heading": "คอนเดนซิ่งทรงเหลี่ยม / แฟนคอล์ยเปลือย (CR/DHD) น้ำยา R 32 — คอมสโครล ราคาสุทธิ",
+   "columns": [
+    "BTU",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 45000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 45 / DHD - 1500",
+     "condensing": "CR 45",
+     "fancoil": "DHD - 1500",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 37800,
+     "extra": null
+    },
+    {
+     "btu": 48000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 48 / DHD - 1600",
+     "condensing": "CR 48",
+     "fancoil": "DHD - 1600",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 39350,
+     "extra": null
+    },
+    {
+     "btu": 60900,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 60 / DHD - 2000",
+     "condensing": "CR 60",
+     "fancoil": "DHD - 2000",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 44950,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "รับประกันคอมเพรสเซอร์ อะไหล่ และอุปกรณ์ 1 ปี"
+ ],
+ "notes": [
+  "ราคาไม่รวมอุปกรณ์ควบคุมอุณหภูมิ",
+  "อุปกรณ์ที่ใส่ในคอนเดนซิ่ง (มีน้ำยา R 32 บรรจุในเครื่อง Condensing Unit)",
+  ": คอมโรตารี่ ขนาด 13,000 - 40,300 BTU. (220 V.) มีแมกเนตริก, ไดเออร์ และ เซอร์วิสวาล์ว",
+  ": คอมโรตารี่ ขนาด 30,000 - 40,300 BTU. (380 V.) มีแมกเนตริก, Phase Protection, ไดเออร์ และ เซอร์วิสวาล์ว",
+  ": คอม SCROLL ขนาด 45,000 - 60,900 BTU. (380V.) มี แมกเนตริก, Phase Protection, ไฮ-โลเพรสเซอร์, ไดเออร์ และเซอร์วิสวาล์ว",
+  "หัวฉีดน้ำยาอยู่ที่ FANCOIL (ใช้ก๊าซไนโตรเจน)",
+  "FANCOIL ฟินคอล์ยใช้แบบ บลูฟิน (BLUE FIN)",
+  "FANCOIL ท่อออกด้านขวา (หันหน้าเข้าตัวแอร์)",
+  "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

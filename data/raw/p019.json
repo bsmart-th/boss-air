@@ -1,0 +1,215 @@
+{
+ "pdfPage": 19,
+ "priceListPage": 7,
+ "titleTh": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยรุ่นตั้งพื้น / แขวนเพดาน (DCR-IV1) INVERTER ใช้น้ำยา R 32",
+ "energyLabel": "เบอร์ 5",
+ "refrigerant": "R32",
+ "inverter": true,
+ "tables": [
+  {
+   "heading": null,
+   "columns": [
+    "BTU",
+    "CFM",
+    "SEER",
+    "MODEL",
+    "VOLTAGE",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 12681,
+     "cfm": 400,
+     "seer": 19.76,
+     "model": "CR 125 IV / DCR 125 IV1",
+     "condensing": "CR 125 IV",
+     "fancoil": "DCR 125 IV1",
+     "voltage": null,
+     "compressor": null,
+     "price": 25450,
+     "extra": null
+    },
+    {
+     "btu": 19000,
+     "cfm": 600,
+     "seer": 17.78,
+     "model": "CR 185 IV / DCR 185 IV1",
+     "condensing": "CR 185 IV",
+     "fancoil": "DCR 185 IV1",
+     "voltage": null,
+     "compressor": null,
+     "price": 30250,
+     "extra": null
+    },
+    {
+     "btu": 25066,
+     "cfm": 800,
+     "seer": 17.44,
+     "model": "CR 255 IV / DCR 255 IV1",
+     "condensing": "CR 255 IV",
+     "fancoil": "DCR 255 IV1",
+     "voltage": null,
+     "compressor": null,
+     "price": 34550,
+     "extra": null
+    },
+    {
+     "btu": 30168,
+     "cfm": 1000,
+     "seer": 16.62,
+     "model": "CR 305 IV / DCR 305 IV1",
+     "condensing": "CR 305 IV",
+     "fancoil": "DCR 305 IV1",
+     "voltage": "220V",
+     "compressor": null,
+     "price": 40300,
+     "extra": null
+    },
+    {
+     "btu": 31091,
+     "cfm": 1000,
+     "seer": 17.3,
+     "model": "CR 305 - 3 IV / DCR 305 - 3 IV1",
+     "condensing": "CR 305 - 3 IV",
+     "fancoil": "DCR 305 - 3 IV1",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 48800,
+     "extra": null
+    },
+    {
+     "btu": 34402,
+     "cfm": 1100,
+     "seer": 16.38,
+     "model": "CR 335 IV / DCR 335 IV1",
+     "condensing": "CR 335 IV",
+     "fancoil": "DCR 335 IV1",
+     "voltage": "220V",
+     "compressor": null,
+     "price": 42250,
+     "extra": null
+    },
+    {
+     "btu": 33987,
+     "cfm": 1100,
+     "seer": 16.51,
+     "model": "CR 335 - 3 IV / DCR 335 - 3 IV1",
+     "condensing": "CR 335 - 3 IV",
+     "fancoil": "DCR 335 - 3 IV1",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 50750,
+     "extra": null
+    },
+    {
+     "btu": 37465,
+     "cfm": 1200,
+     "seer": 16.89,
+     "model": "CR 365 IV / DCR 365 IV1",
+     "condensing": "CR 365 IV",
+     "fancoil": "DCR 365 IV1",
+     "voltage": "220V",
+     "compressor": null,
+     "price": 43600,
+     "extra": null
+    },
+    {
+     "btu": 38041,
+     "cfm": 1200,
+     "seer": 16.62,
+     "model": "CR 365 - 3 IV / DCR 365 - 3 IV1",
+     "condensing": "CR 365 - 3 IV",
+     "fancoil": "DCR 365 - 3 IV1",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 52100,
+     "extra": null
+    },
+    {
+     "btu": 40298,
+     "cfm": 1350,
+     "seer": 16.14,
+     "model": "CR 405 IV / DCR 405 IV1",
+     "condensing": "CR 405 IV",
+     "fancoil": "DCR 405 IV1",
+     "voltage": "220V",
+     "compressor": null,
+     "price": 48100,
+     "extra": null
+    },
+    {
+     "btu": 40157,
+     "cfm": 1350,
+     "seer": 16.17,
+     "model": "CR 405 - 3 IV / DCR 405 - 3 IV1",
+     "condensing": "CR 405 - 3 IV",
+     "fancoil": "DCR 405 - 3 IV1",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 58200,
+     "extra": null
+    },
+    {
+     "btu": 44828,
+     "cfm": 1500,
+     "seer": 15.87,
+     "model": "CR 45 - 3 IV / DCR 45 - 3 IV",
+     "condensing": "CR 45 - 3 IV",
+     "fancoil": "DCR 45 - 3 IV",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 59100,
+     "extra": null
+    },
+    {
+     "btu": 48689,
+     "cfm": 1600,
+     "seer": 15.87,
+     "model": "CR 48 - 3 IV / DCR 48 - 3 IV",
+     "condensing": "CR 48 - 3 IV",
+     "fancoil": "DCR 48 - 3 IV",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 62750,
+     "extra": null
+    },
+    {
+     "btu": 53324,
+     "cfm": 1800,
+     "seer": 15.46,
+     "model": "CR 56 - 3 IV / DCR 56 - 3 IV",
+     "condensing": "CR 56 - 3 IV",
+     "fancoil": "DCR 56 - 3 IV",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 67050,
+     "extra": null
+    },
+    {
+     "btu": 58995,
+     "cfm": 2000,
+     "seer": 16.14,
+     "model": "CR 60 - 3 IV / DCR 60 - 3 IV",
+     "condensing": "CR 60 - 3 IV",
+     "fancoil": "DCR 60 - 3 IV",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 69650,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "** การรับประกัน : คอมเพรสเซอร์รับประกัน 5 ปี , อะไหล่และอุปกรณ์รับประกัน 2 ปี"
+ ],
+ "notes": [
+  "ราคาดังกล่าวควบคุมอุณหภูมิเป็นรีโมทมีสาย กรณีเพิ่มตัวยิงไร้สาย เพิ่มตัวละ 500 บาท",
+  "หัวฉีดน้ำยา อยู่ที่ Condensing",
+  "อุปกรณ์ที่ใส่ในคอนเดนซิ่ง  ประกอบด้วยไดเออร์ และเซอร์วิสวาล์ว",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

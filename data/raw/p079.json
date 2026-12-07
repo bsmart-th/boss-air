@@ -1,0 +1,139 @@
+{
+ "pdfPage": 79,
+ "priceListPage": 27,
+ "titleTh": "แอร์ตู้คอนโทรล PACKAGE ELECTRICAL CONTROL BOX",
+ "energyLabel": null,
+ "refrigerant": "R134a",
+ "inverter": false,
+ "tables": [
+  {
+   "heading": "PACKAGE ELECTRICAL CONTROL BOX",
+   "columns": [
+    "BTU",
+    "MODEL",
+    "REFRIGERANT",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 1800,
+     "cfm": null,
+     "seer": null,
+     "model": "M - 18 A",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 14650,
+     "extra": "น้ำยา R 134 A"
+    },
+    {
+     "btu": 2800,
+     "cfm": null,
+     "seer": null,
+     "model": "M - 28 A",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 17800,
+     "extra": "น้ำยา R 134 A"
+    },
+    {
+     "btu": 4000,
+     "cfm": null,
+     "seer": null,
+     "model": "K - 40 A",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 25600,
+     "extra": "น้ำยา R 134 A"
+    },
+    {
+     "btu": 6000,
+     "cfm": null,
+     "seer": null,
+     "model": "K - 60 A",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 30000,
+     "extra": "น้ำยา R 134 A"
+    },
+    {
+     "btu": 8000,
+     "cfm": null,
+     "seer": null,
+     "model": "K - 80",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 30700,
+     "extra": "น้ำยา R 407"
+    },
+    {
+     "btu": 12000,
+     "cfm": null,
+     "seer": null,
+     "model": "K - 120A",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 33800,
+     "extra": "น้ำยา R 134A"
+    }
+   ]
+  },
+  {
+   "heading": "PET CLIMATE PRO",
+   "columns": [
+    "BTU",
+    "MODEL",
+    "REFRIGERANT",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 1400,
+     "cfm": null,
+     "seer": null,
+     "model": "KK- 14",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 14650,
+     "extra": "น้ำยา R 134 A"
+    },
+    {
+     "btu": 4000,
+     "cfm": null,
+     "seer": null,
+     "model": "HRUC-04",
+     "condensing": null,
+     "fancoil": null,
+     "voltage": null,
+     "compressor": null,
+     "price": 25100,
+     "extra": "น้ำยา R 134 A"
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "รับประกันคอมเพรสเซอร์ อะไหล่และอุปกรณ์ 1 ปี"
+ ],
+ "notes": [
+  "รับประกันคอมเพรสเซอร์ อะไหล่และอุปกรณ์ 1 ปี",
+  "อุปกรณ์ที่ใส่ในตัวเครื่องประกอบด้วย Electronic Control.",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

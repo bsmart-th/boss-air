@@ -1,0 +1,87 @@
+{
+ "pdfPage": 87,
+ "priceListPage": 29,
+ "titleTh": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยชนิดติดผนัง INVERTER ใช้น้ำยา R 32",
+ "energyLabel": "เบอร์ 5",
+ "refrigerant": "R32",
+ "inverter": true,
+ "tables": [
+  {
+   "heading": "SOLAR HYBRID",
+   "columns": [
+    "BTU",
+    "CFM",
+    "SEER",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 12574,
+     "cfm": 350,
+     "seer": 15.73,
+     "model": "CM- 125- FIV-HB  / DM-125-FIV-HB",
+     "condensing": "CM- 125- FIV-HB",
+     "fancoil": "DM-125-FIV-HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 24000,
+     "extra": null
+    },
+    {
+     "btu": 18234,
+     "cfm": 412,
+     "seer": 18.77,
+     "model": "CM- 185- FIVA-HB  / DM-185-FIVA-HB",
+     "condensing": "CM- 185- FIVA-HB",
+     "fancoil": "DM-185-FIVA-HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 31000,
+     "extra": null
+    },
+    {
+     "btu": 25257,
+     "cfm": 645,
+     "seer": 18.55,
+     "model": "CM- 245- IVA-HB  / DM-245-IVA-HB",
+     "condensing": "CM- 245- IVA-HB",
+     "fancoil": "DM-245-IVA-HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 37500,
+     "extra": null
+    },
+    {
+     "btu": 35378,
+     "cfm": 850,
+     "seer": 16.49,
+     "model": "CR -365- IV-HB  / DA- 365- IV -HB",
+     "condensing": "CR -365- IV-HB",
+     "fancoil": "DA- 365- IV -HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 57700,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "คอมเพรสเซอร์รับประกัน 5 ปี",
+  "อะไหล่และอุปกรณ์รับประกัน 1 ปี"
+ ],
+ "notes": [
+  "ราคาดังกล่าวควบคุมอุณหภูมิเป็นรีโมทมีสาย",
+  "หัวฉีดน้ำยา อยู่ที่ Condensing",
+  "อุปกรณ์ที่ใส่ในคอนเดนซิ่ง ประกอบด้วยไดเออร์ และเซอร์วิสวาล์ว",
+  "ราคาดังกล่าวเป็นราคาเฉพาะตัวเครื่องปรับอากาศ ไม่รวมราคาแผงโซล่าเซลล์ และอุปกรณ์ในการติดตั้งแผง",
+  "เครื่องปรับอากาศขนาด 1 ตัน ใช้กับแผงโซล่าเซลล์ ประมาณ 1000 watt",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ],
+ "headerTh": "เครื่องปรับอากาศ \"STAR-AIRE\" (เบอร์ 5) มอก.",
+ "priceColumnHeading": "ราคารวม"
+}

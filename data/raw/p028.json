@@ -1,0 +1,36 @@
+{
+  "pdfPage": 28,
+  "priceListPage": 10,
+  "titleTh": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ย CASSETTE (ใช้น้ำยา R 32)",
+  "energyLabel": "เบอร์ 5",
+  "refrigerant": "R32",
+  "inverter": false,
+  "tables": [
+    { "heading": null,
+      "columns": ["BTU","CFM","SEER","MODEL","PRICE"],
+      "rows": [
+        {"btu":18562,"cfm":600,"seer":13.12,"model":"CM-185-A / DCCM 5 -18","condensing":"CM-185-A","fancoil":"DCCM 5 -18","voltage":null,"compressor":"ROTARY","price":22900,"extra":null},
+        {"btu":27232,"cfm":850,"seer":13.65,"model":"CM-255-A / DCCM 5 - 25","condensing":"CM-255-A","fancoil":"DCCM 5 - 25","voltage":null,"compressor":"ROTARY","price":29950,"extra":null},
+        {"btu":26698,"cfm":850,"seer":13.82,"model":"CM-255-B / DCCM 5 - 25","condensing":"CM-255-B","fancoil":"DCCM 5 - 25","voltage":null,"compressor":"ROTARY","price":28900,"extra":null},
+        {"btu":32927,"cfm":1000,"seer":13.39,"model":"CR-305 A / DCCM 5 - 30","condensing":"CR-305 A","fancoil":"DCCM 5 - 30","voltage":null,"compressor":"ROTARY","price":37450,"extra":null},
+        {"btu":34079,"cfm":1000,"seer":14.13,"model":"CR-305 - 3 / DCCM 5 - 30","condensing":"CR-305 - 3","fancoil":"DCCM 5 - 30","voltage":"380V","compressor":"ROTARY","price":38600,"extra":null},
+        {"btu":36065,"cfm":1150,"seer":13.12,"model":"CR-365 A / DCCM 5 - 36","condensing":"CR-365 A","fancoil":"DCCM 5 - 36","voltage":null,"compressor":"ROTARY","price":41400,"extra":null},
+        {"btu":36033,"cfm":1150,"seer":13.39,"model":"CR-365-3 / DCCM 5 - 36","condensing":"CR-365-3","fancoil":"DCCM 5 - 36","voltage":"380V","compressor":"ROTARY","price":42800,"extra":null},
+        {"btu":36582,"cfm":1150,"seer":13.12,"model":"CR-365-3B / DCCM 5 - 36","condensing":"CR-365-3B","fancoil":"DCCM 5 - 36","voltage":"380V","compressor":"SCROLL","price":45450,"extra":null},
+        {"btu":40098,"cfm":1235,"seer":12.67,"model":"CR-405-A / DCCM 5 - 40","condensing":"CR-405-A","fancoil":"DCCM 5 - 40","voltage":"220V","compressor":"ROTARY","price":45850,"extra":null},
+        {"btu":40035,"cfm":1235,"seer":13.12,"model":"CR-405-3 / DCCM 5 - 40","condensing":"CR-405-3","fancoil":"DCCM 5 - 40","voltage":"380V","compressor":"ROTARY","price":47600,"extra":null}
+      ] }
+  ],
+  "warranty": ["คอมเพรสเซอร์รับประกัน 5 ปี", "อะไหล่และอุปกรณ์รับประกัน 2 ปี"],
+  "notes": [
+    "อุปกรณ์ในคอนเดนซิ่งประกอบด้วย แมกเนตริก, ไดเออร์ และ เซอร์วิสวาล์ว",
+    "หัวฉีดน้ำยาอยู่ที่ Condensing (มีน้ำยา R 32 บรรจุในเครื่อง Condensing Unit)",
+    "FANCOIL ฟินคอล์ยใช้แบบ โกลด์ฟิน (GOLD FIN)",
+    "ไทม์เมอร์มีอยู่ในตัวรีโมทแล้ว",
+    "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+    "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+    "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+    "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+    "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+  ]
+}

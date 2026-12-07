@@ -1,0 +1,171 @@
+{
+ "pdfPage": 12,
+ "priceListPage": 5,
+ "titleTh": "เครื่องปรับอากาศแบบติดผนัง รีโมทไร้สายออโต้สวิง  (CR/DW) มอก.  น้ำยา R 32",
+ "energyLabel": null,
+ "refrigerant": "R32",
+ "inverter": false,
+ "tables": [
+  {
+   "heading": "เครื่องปรับอากาศแบบติดผนัง รีโมทไร้สายออโต้สวิง  (CR/DW) มอก.  น้ำยา R 32 — คอมโรตารี่ ราคาสุทธิ",
+   "columns": [
+    "BTU",
+    "MODEL",
+    "VOLTAGE",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 30000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 30 / DW - 30-A",
+     "condensing": "CR 30",
+     "fancoil": "DW - 30-A",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 28600,
+     "extra": null
+    },
+    {
+     "btu": 30000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 30-3 / DW - 30-A",
+     "condensing": "CR 30-3",
+     "fancoil": "DW - 30-A",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 29650,
+     "extra": null
+    },
+    {
+     "btu": 32400,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 33 / DW - 33-A",
+     "condensing": "CR 33",
+     "fancoil": "DW - 33-A",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 28750,
+     "extra": null
+    },
+    {
+     "btu": 32400,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 33 - 3 / DW - 33-A",
+     "condensing": "CR 33 - 3",
+     "fancoil": "DW - 33-A",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 29900,
+     "extra": null
+    },
+    {
+     "btu": 36200,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 36 / DW - 36-A",
+     "condensing": "CR 36",
+     "fancoil": "DW - 36-A",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 31700,
+     "extra": null
+    },
+    {
+     "btu": 36200,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 36 - 3 / DW - 36-A",
+     "condensing": "CR 36 - 3",
+     "fancoil": "DW - 36-A",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 33350,
+     "extra": null
+    },
+    {
+     "btu": 40300,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 40 / DW - 40-A",
+     "condensing": "CR 40",
+     "fancoil": "DW - 40-A",
+     "voltage": "220V",
+     "compressor": "ROTARY",
+     "price": 35200,
+     "extra": null
+    },
+    {
+     "btu": 40300,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 40 - 3 / DW - 40-A",
+     "condensing": "CR 40 - 3",
+     "fancoil": "DW - 40-A",
+     "voltage": "380V",
+     "compressor": "ROTARY",
+     "price": 36050,
+     "extra": null
+    }
+   ]
+  },
+  {
+   "heading": "เครื่องปรับอากาศแบบติดผนัง รีโมทไร้สายออโต้สวิง  (CR/DW)   น้ำยา R 32 — คอมสโครล ราคาสุทธิ",
+   "columns": [
+    "BTU",
+    "MODEL",
+    "VOLTAGE",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 45000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 45 / DW - 45-A",
+     "condensing": "CR 45",
+     "fancoil": "DW - 45-A",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 39550,
+     "extra": null
+    },
+    {
+     "btu": 48000,
+     "cfm": null,
+     "seer": null,
+     "model": "CR 48 / DW - 48-A",
+     "condensing": "CR 48",
+     "fancoil": "DW - 48-A",
+     "voltage": "380V",
+     "compressor": "SCROLL",
+     "price": 39850,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "รับประกันคอมเพรสเซอร์ อะไหล่ และอุปกรณ์ 1 ปี"
+ ],
+ "notes": [
+  "ควบคุมการทำงานด้วย รีโมทไร้สาย AUTOSWING",
+  "อุปกรณ์ที่ใส่ในคอนเดนซิ่ง (มีน้ำยา R 32  บรรจุในเครื่อง Condensing Unit)",
+  ": คอมโรตารี่ ขนาด 30,000 - 40,300  BTU. (220 V.) มีแมกเนตริก, ไดเออร์ และ เซอร์วิสวาล์ว",
+  ": คอมโรตารี่ ขนาด 30,000 - 40,300 BTU. (380 V.) มีแมกเนตริก, Phase Protection, ไดเออร์ และ เซอร์วิสวาล์ว",
+  ": คอม SCROLL ขนาด 45,000 - 48,000 BTU. (380V.) มี แมกเนตริก, Phase Protection, ไฮ-โลเพรสเซอร์, ไดเออร์ และเซอร์วิสวาล์ว",
+  "หัวฉีดน้ำยาอยู่ที่ FANCOIL (ใช้ก๊าซไนโตรเจน)",
+  "FANCOIL ฟินคอล์ยใช้แบบ บลูฟิน (BLUE FIN)",
+  "FANCOIL ท่อออกด้านขวา (หันหน้าเข้าตัวแอร์)",
+  "ไทม์เมอร์มีอยู่ในตัวรีโมทแล้ว",
+  "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7 % แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

@@ -1,0 +1,50 @@
+{
+  "pdfPage": 31,
+  "priceListPage": 11,
+  "titleTh": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยรุ่น CASSETTE (DCM-IV) INVERTER (น้ำยา R32)",
+  "energyLabel": "เบอร์ 5",
+  "refrigerant": "R32",
+  "inverter": true,
+  "tables": [
+    { "heading": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยรุ่น CASSETTE (DCM-IV) INVERTER (น้ำยา R32)",
+      "columns": ["BTU","CFM","SEER","MODEL","PRICE"],
+      "warranty": "** การรับประกัน : คอมเพรสเซอร์รับประกัน 5 ปี, อะไหล่และอุปกรณ์รับประกัน 2 ปี",
+      "rows": [
+        {"btu":12491,"cfm":450,"seer":17.92,"model":"CR 125 IV / DCM 125 IV","condensing":"CR 125 IV","fancoil":"DCM 125 IV","voltage":null,"compressor":"ROTARY","price":32150,"extra":null},
+        {"btu":18049,"cfm":600,"seer":17.40,"model":"CR 185 IV / DCM 185 IV","condensing":"CR 185 IV","fancoil":"DCM 185 IV","voltage":null,"compressor":"ROTARY","price":35800,"extra":null},
+        {"btu":25492,"cfm":850,"seer":18.55,"model":"CR 255 IV / DCM 255 IV","condensing":"CR 255 IV","fancoil":"DCM 255 IV","voltage":null,"compressor":"ROTARY","price":40250,"extra":null},
+        {"btu":31015,"cfm":1000,"seer":17.05,"model":"CR 305 IV / DCM 305 IV","condensing":"CR 305 IV","fancoil":"DCM 305 IV","voltage":"220V","compressor":"ROTARY","price":45600,"extra":null},
+        {"btu":30509,"cfm":1000,"seer":17.82,"model":"CR 305 - 3 IV / DCM 305 - 3 IV","condensing":"CR 305 - 3 IV","fancoil":"DCM 305 - 3 IV","voltage":"380V","compressor":"ROTARY","price":54100,"extra":null},
+        {"btu":37089,"cfm":1150,"seer":18.02,"model":"CR 365 IV / DCM 365 IV","condensing":"CR 365 IV","fancoil":"DCM 365 IV","voltage":"220V","compressor":"ROTARY","price":47050,"extra":null},
+        {"btu":36998,"cfm":1150,"seer":18.17,"model":"CR 365 - 3 IV / DCM 365 - 3 IV","condensing":"CR 365 - 3 IV","fancoil":"DCM 365 - 3 IV","voltage":"380V","compressor":"ROTARY","price":55550,"extra":null},
+        {"btu":40858,"cfm":1150,"seer":16.49,"model":"CR 405 IV / DCM 405 IV","condensing":"CR 405 IV","fancoil":"DCM 405 IV","voltage":"220V","compressor":"ROTARY","price":51550,"extra":null},
+        {"btu":40472,"cfm":1150,"seer":17.15,"model":"CR 405-3 IV / DCM 405 - 3 IV","condensing":"CR 405-3 IV","fancoil":"DCM 405 - 3 IV","voltage":"380V","compressor":"ROTARY","price":61650,"extra":null}
+      ] },
+    { "heading": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยรุ่น CASSETTE (DCM-IV) INVERTER (น้ำยา R32)",
+      "columns": ["BTU","CFM","SEER","MODEL","PRICE"],
+      "warranty": "** การรับประกัน : คอมเพรสเซอร์รับประกัน 1 ปี, อะไหล่และอุปกรณ์รับประกัน 1 ปี",
+      "rows": [
+        {"btu":45231,"cfm":1150,"seer":16.00,"model":"CR 45 - 3 IV / DCM 45 - 3 IV","condensing":"CR 45 - 3 IV","fancoil":"DCM 45 - 3 IV","voltage":"380V","compressor":null,"price":62550,"extra":null},
+        {"btu":47562,"cfm":1250,"seer":16.58,"model":"CR 48 - 3 IV / DCM 48 - 3 IV","condensing":"CR 48 - 3 IV","fancoil":"DCM 48 - 3 IV","voltage":"380V","compressor":null,"price":65150,"extra":null},
+        {"btu":53258,"cfm":1250,"seer":16.17,"model":"CR 55 - 3 IV / DCM 55 - 3 IV","condensing":"CR 55 - 3 IV","fancoil":"DCM 55 - 3 IV","voltage":"380V","compressor":null,"price":69000,"extra":null},
+        {"btu":55007,"cfm":1250,"seer":15.56,"model":"CR 60 - 3 IV / DCM 60 - 3 IV","condensing":"CR 60 - 3 IV","fancoil":"DCM 60 - 3 IV","voltage":"380V","compressor":null,"price":69300,"extra":null}
+      ] }
+  ],
+  "warranty": [
+    "** การรับประกัน : คอมเพรสเซอร์รับประกัน 5 ปี, อะไหล่และอุปกรณ์รับประกัน 2 ปี",
+    "** การรับประกัน : คอมเพรสเซอร์รับประกัน 1 ปี, อะไหล่และอุปกรณ์รับประกัน 1 ปี"
+  ],
+  "notes": [
+    "ควบคุมการทำงานด้วยรีโมทไร้สาย AUTOSWING",
+    "อุปกรณ์ในคอนเดนซิ่งประกอบด้วย แมกเนตริก, ไดเออร์ และ เซอร์วิสวาล์ว",
+    "มีน้ำยา R32 บรรจุในเครื่อง Condensing Unit",
+    "หัวฉีดน้ำยาอยู่ที่ Condensing ทุกรุ่น",
+    "FANCOIL ฟินคอล์ยใช้แบบ โกลด์ฟิน (GOLD FIN)",
+    "ไทม์เมอร์มีอยู่ในตัวรีโมทแล้ว",
+    "ราคาดังกล่าวไม่รวมขายางรอง Condensing",
+    "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+    "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+    "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+    "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+  ]
+}

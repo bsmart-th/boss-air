@@ -1,0 +1,215 @@
+{
+ "pdfPage": 49,
+ "priceListPage": 17,
+ "titleTh": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยรุ่นคอยล์เปลือย (DHD-IV1) INVERTER ใช้น้ำยา R 32",
+ "energyLabel": "เบอร์ 5",
+ "refrigerant": "R32",
+ "inverter": true,
+ "tables": [
+  {
+   "heading": null,
+   "columns": [
+    "BTU",
+    "CFM",
+    "SEER",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 12714,
+     "cfm": 400,
+     "seer": 18.46,
+     "model": "CR 125 IV / DHD 125 IV1",
+     "condensing": "CR 125 IV",
+     "fancoil": "DHD 125 IV1",
+     "voltage": null,
+     "compressor": null,
+     "price": 23800,
+     "extra": null
+    },
+    {
+     "btu": 19009,
+     "cfm": 600,
+     "seer": 17.16,
+     "model": "CR 185 IV / DHD 185 IV1",
+     "condensing": "CR 185 IV",
+     "fancoil": "DHD 185 IV1",
+     "voltage": null,
+     "compressor": null,
+     "price": 28550,
+     "extra": null
+    },
+    {
+     "btu": 25136,
+     "cfm": 800,
+     "seer": 17.16,
+     "model": "CR 255 IV / DHD 255 IV1",
+     "condensing": "CR 255 IV",
+     "fancoil": "DHD 255 IV1",
+     "voltage": null,
+     "compressor": null,
+     "price": 32000,
+     "extra": null
+    },
+    {
+     "btu": 30957,
+     "cfm": 1000,
+     "seer": 16.62,
+     "model": "CR 305 IV / DHD 305 IV1",
+     "condensing": "CR 305 IV",
+     "fancoil": "DHD 305 IV1",
+     "voltage": "220V",
+     "compressor": null,
+     "price": 38300,
+     "extra": null
+    },
+    {
+     "btu": 31311,
+     "cfm": 1000,
+     "seer": 17.16,
+     "model": "CR 305 - 3 IV / DHD 305 - 3 IV1",
+     "condensing": "CR 305 - 3 IV",
+     "fancoil": "DHD 305 - 3 IV1",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 46800,
+     "extra": null
+    },
+    {
+     "btu": 34506,
+     "cfm": 1100,
+     "seer": 16.58,
+     "model": "CR 335 IV / DHD 335 IV1",
+     "condensing": "CR 335 IV",
+     "fancoil": "DHD 335 IV1",
+     "voltage": "220V",
+     "compressor": null,
+     "price": 40350,
+     "extra": null
+    },
+    {
+     "btu": 34225,
+     "cfm": 1100,
+     "seer": 16.75,
+     "model": "CR 335 - 3 IV / DHD 335 - 3 IV1",
+     "condensing": "CR 335 - 3 IV",
+     "fancoil": "DHD 335 - 3 IV1",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 48850,
+     "extra": null
+    },
+    {
+     "btu": 37908,
+     "cfm": 1200,
+     "seer": 16.65,
+     "model": "CR 365 IV / DHD 365 IV1",
+     "condensing": "CR 365 IV",
+     "fancoil": "DHD 365 IV1",
+     "voltage": "220V",
+     "compressor": null,
+     "price": 41600,
+     "extra": null
+    },
+    {
+     "btu": 38682,
+     "cfm": 1200,
+     "seer": 16.92,
+     "model": "CR 365 - 3 IV / DHD 365 - 3 IV1",
+     "condensing": "CR 365 - 3 IV",
+     "fancoil": "DHD 365 - 3 IV1",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 50100,
+     "extra": null
+    },
+    {
+     "btu": 40902,
+     "cfm": 1350,
+     "seer": 16.45,
+     "model": "CR 405 IV / DHD 405 IV1",
+     "condensing": "CR 405 IV",
+     "fancoil": "DHD 405 IV1",
+     "voltage": "220V",
+     "compressor": null,
+     "price": 46100,
+     "extra": null
+    },
+    {
+     "btu": 40243,
+     "cfm": 1350,
+     "seer": 17.03,
+     "model": "CR 405 - 3 IV / DHD 405 - 3 IV1",
+     "condensing": "CR 405 - 3 IV",
+     "fancoil": "DHD 405 - 3 IV1",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 56200,
+     "extra": null
+    },
+    {
+     "btu": 44779,
+     "cfm": 1500,
+     "seer": 16.04,
+     "model": "CR 45 - 3 IV / DHD 45 - 3 IV",
+     "condensing": "CR 45 - 3 IV",
+     "fancoil": "DHD 45 - 3 IV",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 56150,
+     "extra": null
+    },
+    {
+     "btu": 48747,
+     "cfm": 1600,
+     "seer": 16.28,
+     "model": "CR 48 - 3 IV / DHD 48 - 3 IV",
+     "condensing": "CR 48 - 3 IV",
+     "fancoil": "DHD 48 - 3 IV",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 59450,
+     "extra": null
+    },
+    {
+     "btu": 53283,
+     "cfm": 1800,
+     "seer": 15.42,
+     "model": "CR 56 - 3 IV / DHD 56 - 3 IV",
+     "condensing": "CR 56 - 3 IV",
+     "fancoil": "DHD 56 - 3 IV",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 63900,
+     "extra": null
+    },
+    {
+     "btu": 58915,
+     "cfm": 2000,
+     "seer": 16.14,
+     "model": "CR 60 - 3 IV / DHD 60 - 3 IV",
+     "condensing": "CR 60 - 3 IV",
+     "fancoil": "DHD 60 - 3 IV",
+     "voltage": "380V",
+     "compressor": null,
+     "price": 66350,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "คอมเพรสเซอร์รับประกัน 5 ปี",
+  "อะไหล่และอุปกรณ์รับประกัน 2 ปี"
+ ],
+ "notes": [
+  "ราคาดังกล่าวควบคุมอุณหภูมิเป็นรีโมทมีสาย กรณีเพิ่มตัวยิงไร้สาย เพิ่มตัวละ 500 บาท",
+  "หัวฉีดน้ำยาอยู่ที่ Condensing",
+  "อุปกรณ์ที่ใส่ในคอนเดนซิ่ง ประกอบด้วยไดเออร์ และเซอร์วิสวาล์ว",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ]
+}

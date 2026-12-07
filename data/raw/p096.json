@@ -1,0 +1,171 @@
+{
+ "pdfPage": 96,
+ "priceListPage": 32,
+ "titleTh": "เครื่องปรับอากาศแบบแยกส่วนแฟนคอล์ยรุ่นคอยล์เปลือย (DHD-IV1-HB) INVERTER ใช้น้ำยา R 32",
+ "energyLabel": "เบอร์ 5",
+ "refrigerant": "R32",
+ "inverter": true,
+ "tables": [
+  {
+   "heading": "SOLAR HYBRID",
+   "columns": [
+    "BTU",
+    "CFM",
+    "SEER",
+    "MODEL",
+    "PRICE"
+   ],
+   "rows": [
+    {
+     "btu": 12714,
+     "cfm": 400,
+     "seer": 18.46,
+     "model": "CR 125 IV HB  / DHD 125 IV1 HB",
+     "condensing": "CR 125 IV HB",
+     "fancoil": "DHD 125 IV1 HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 29850,
+     "extra": null
+    },
+    {
+     "btu": 19009,
+     "cfm": 600,
+     "seer": 15.87,
+     "model": "CR 185 IV HB / DHD 185 IV1 HB",
+     "condensing": "CR 185 IV HB",
+     "fancoil": "DHD 185 IV1 HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 34300,
+     "extra": null
+    },
+    {
+     "btu": 25136,
+     "cfm": 800,
+     "seer": 17.16,
+     "model": "CR 255 IV HB  / DHD 255 IV1 HB",
+     "condensing": "CR 255 IV HB",
+     "fancoil": "DHD 255 IV1 HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 38900,
+     "extra": null
+    },
+    {
+     "btu": 30957,
+     "cfm": 1000,
+     "seer": 16.62,
+     "model": "CR 305 IV  HB / DHD 305 IV1 HB",
+     "condensing": "CR 305 IV  HB",
+     "fancoil": "DHD 305 IV1 HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 45900,
+     "extra": null
+    },
+    {
+     "btu": 34506,
+     "cfm": 1100,
+     "seer": 16.58,
+     "model": "CR 335 IV HB  / DHD 335 IV1 HB",
+     "condensing": "CR 335 IV HB",
+     "fancoil": "DHD 335 IV1 HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 47950,
+     "extra": null
+    },
+    {
+     "btu": 37908,
+     "cfm": 1250,
+     "seer": 16.65,
+     "model": "CR 365 IV HB  / DHD 365 IV1 HB",
+     "condensing": "CR 365 IV HB",
+     "fancoil": "DHD 365 IV1 HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 49200,
+     "extra": null
+    },
+    {
+     "btu": 40902,
+     "cfm": 1350,
+     "seer": 16.45,
+     "model": "CR 405 IV HB / DHD 405 IV1  HB",
+     "condensing": "CR 405 IV HB",
+     "fancoil": "DHD 405 IV1  HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 53750,
+     "extra": null
+    },
+    {
+     "btu": 44779,
+     "cfm": 1500,
+     "seer": 16.04,
+     "model": "CR 45-3 IV HB / DHD 45-3 IV  HB",
+     "condensing": "CR 45-3 IV HB",
+     "fancoil": "DHD 45-3 IV  HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 69550,
+     "extra": null
+    },
+    {
+     "btu": 48748,
+     "cfm": 1600,
+     "seer": 16.28,
+     "model": "CR 48-3 IV HB / DHD 48-3 IV1  HB",
+     "condensing": "CR 48-3 IV HB",
+     "fancoil": "DHD 48-3 IV1  HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 70350,
+     "extra": null
+    },
+    {
+     "btu": 53283,
+     "cfm": 1800,
+     "seer": 15.42,
+     "model": "CR 55-3 IV HB / DHD 55-3 IV1  HB",
+     "condensing": "CR 55-3 IV HB",
+     "fancoil": "DHD 55-3 IV1  HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 77700,
+     "extra": null
+    },
+    {
+     "btu": 58915,
+     "cfm": 2000,
+     "seer": 16.14,
+     "model": "CR 60-3 IV HB / DHD 60-3 IV1  HB",
+     "condensing": "CR 60-3 IV HB",
+     "fancoil": "DHD 60-3 IV1  HB",
+     "voltage": null,
+     "compressor": null,
+     "price": 80150,
+     "extra": null
+    }
+   ]
+  }
+ ],
+ "warranty": [
+  "คอมเพรสเซอร์รับประกัน 5 ปี",
+  "อะไหล่และอุปกรณ์รับประกัน 1 ปี"
+ ],
+ "notes": [
+  "ราคาดังกล่าวควบคุมอุณหภูมิเป็นรีโมทไร้สาย",
+  "หัวฉีดน้ำยา อยู่ที่ Condensing",
+  "อุปกรณ์ที่ใส่ในคอนเดนซิ่ง ประกอบด้วยไดเออร์ และเซอร์วิสวาล์ว",
+  "ราคาดังกล่าวเป็นราคาเฉพาะตัวเครื่องปรับอากาศ ไม่รวมราคาแผงโซล่าเซลล์ และอุปกรณ์ในการติดตั้งแผง",
+  "เครื่องปรับอากาศขนาด 1 ตัน ใช้กับแผงโซล่าเซลล์ ประมาณ 1000 watt",
+  "ราคาดังกล่าวรวมภาษีมูลค่าเพิ่ม 7% แล้ว",
+  "ราคาดังกล่าวข้างต้นเป็นราคาขายส่งสุทธิถึงท่านตัวแทนจำหน่าย",
+  "ราคานี้เริ่มใช้ตั้งแต่วันที่ 2 กุมภาพันธ์ 2569",
+  "ราคานี้อาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า"
+ ],
+ "headerTh": "เครื่องปรับอากาศ \"STAR-AIRE\" (เบอร์ 5) มอก. 2134 - 2553",
+ "priceColumnHeading": "ราคารวม"
+}
