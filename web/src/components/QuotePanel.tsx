@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Minus, Plus, Printer, Share2, Trash2, Wrench, X } from 'lucide-react'
+import { Check, FilePlus2, FolderOpen, Loader2, Minus, Plus, Printer, Save, Share2, Trash2, Wrench, X } from 'lucide-react'
+import { useAuth } from '../auth/AuthProvider'
+import { deleteQuote, listQuotes, loadShop, saveQuote, saveShop, type SavedQuote, type Shop } from '../db'
 import type { QuoteLine } from '../types'
 import { baht, catalog, num, useLocalState } from '../lib'
 
@@ -10,7 +12,8 @@ const money = (n: number) => n.toLocaleString('th-TH', { minimumFractionDigits: 
 const today = () => new Date().toLocaleDateString('th-TH', { dateStyle: 'long' })
 const defaultNo = () => {
   const d = new Date()
-  return `QT-${d.getFullYear() + 543}-${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
+  const p2 = (n: number) => String(n).padStart(2, '0')
+  return `QT-${d.getFullYear() + 543}-${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`
 }
 
 export function quoteTotals(lines: QuoteLine[], discount: number) {
@@ -33,11 +36,24 @@ export function QuotePanel({
 }) {
   const [customer, setCustomer] = useLocalState('quote.customer', '')
   const [discount, setDiscount] = useLocalState('quote.discount', 0)
-  const [shop, setShop] = useLocalState('quote.shop', { name: '', info: '' })
-  const [quoteNo, setQuoteNo] = useState(defaultNo)
+  const { session } = useAuth()
+  const userId = session?.user.id ?? ''
+  const [shop, setShop] = useState<Shop>({ name: '', info: '' })
+  const [quoteNo, setQuoteNo] = useLocalState('quote.no', defaultNo())
+  const [quoteId, setQuoteId] = useLocalState<string | null>('quote.id', null)
+  const [saved, setSaved] = useState<SavedQuote[]>([])
+  const [showSaved, setShowSaved] = useState(false)
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [error, setError] = useState<string | null>(null)
   const [validDays, setValidDays] = useLocalState('quote.validDays', 30)
   const [showAcc, setShowAcc] = useState(false)
   const t = quoteTotals(lines, discount)
+
+  useEffect(() => {
+    if (!open || !userId) return
+    loadShop(userId).then(setShop).catch((e) => setError(e.message))
+    listQuotes().then(setSaved).catch((e) => setError(e.message))
+  }, [open, userId])
 
   useEffect(() => {
     if (!open) return
@@ -62,6 +78,48 @@ export function QuotePanel({
         : [...ls, { key, seriesId: 'acc', model: a.group, btu: null, price: a.pricePerSet, qty: 1, label: `อุปกรณ์เสริม · ${a.item}`, desc: a.group }],
     )
   }
+  const persistShop = () => saveShop(userId, shop).catch((e) => setError(e.message))
+  const save = async () => {
+    setStatus('saving')
+    setError(null)
+    try {
+      const id = await saveQuote({ quote_no: quoteNo, customer, discount, valid_days: validDays, lines, total: t.total }, quoteId)
+      setQuoteId(id)
+      setSaved(await listQuotes())
+      setStatus('saved')
+      setTimeout(() => setStatus('idle'), 2000)
+    } catch (e) {
+      setError((e as Error).message)
+      setStatus('idle')
+    }
+  }
+  const newQuote = () => {
+    setLines(() => [])
+    setCustomer('')
+    setDiscount(0)
+    setQuoteId(null)
+    setQuoteNo(defaultNo())
+  }
+  const openSaved = (q: SavedQuote) => {
+    setLines(() => q.lines)
+    setCustomer(q.customer)
+    setDiscount(Number(q.discount))
+    setValidDays(q.valid_days)
+    setQuoteNo(q.quote_no)
+    setQuoteId(q.id)
+    setShowSaved(false)
+  }
+  const removeSaved = async (q: SavedQuote) => {
+    if (!window.confirm(`ลบใบเสนอราคา ${q.quote_no}${q.customer ? ` (${q.customer})` : ''} ? ลบแล้วกู้คืนไม่ได้`)) return
+    try {
+      await deleteQuote(q.id)
+      if (q.id === quoteId) setQuoteId(null)
+      setSaved((xs) => xs.filter((x) => x.id !== q.id))
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
   const shareLine = () => {
     const text = [
       `ใบเสนอราคา ${quoteNo}${customer ? ` — ${customer}` : ''}`,
@@ -91,6 +149,30 @@ export function QuotePanel({
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5 sm:px-7">
+          <div className="flex items-center gap-2 text-sm">
+            <span className="rounded-md bg-navy-50 px-2 py-1 font-semibold text-navy-800">{quoteNo}</span>
+            <span className="text-xs text-slate-500">{quoteId ? 'บันทึกในระบบแล้ว' : 'ยังไม่ได้บันทึก'}</span>
+            <button onClick={() => setShowSaved((v) => !v)} className="ml-auto flex items-center gap-1.5 font-semibold text-navy-700 hover:text-navy-900">
+              <FolderOpen size={15} /> ที่บันทึกไว้ ({saved.length})
+            </button>
+          </div>
+          {showSaved && (
+            <div className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl bg-slate-50 ring-1 ring-slate-200">
+              {saved.length === 0 && <div className="p-4 text-center text-sm text-slate-500">ยังไม่มีใบเสนอราคาที่บันทึกไว้</div>}
+              {saved.map((q) => (
+                <div key={q.id} className={`flex items-center gap-3 px-3 py-2.5 ${q.id === quoteId ? 'bg-amber-50' : ''}`}>
+                  <button onClick={() => openSaved(q)} className="min-w-0 flex-1 text-left">
+                    <div className="truncate text-sm font-semibold text-slate-800">{q.quote_no} · {q.customer || 'ไม่ระบุลูกค้า'}</div>
+                    <div className="text-xs text-slate-500">
+                      {new Date(q.updated_at).toLocaleDateString('th-TH', { dateStyle: 'medium' })} · {q.lines.length} รายการ · {baht(Number(q.total))}
+                    </div>
+                  </button>
+                  <button onClick={() => removeSaved(q)} aria-label={`ลบ ${q.quote_no}`} className="p-1 text-slate-300 hover:text-rose-600"><Trash2 size={15} /></button>
+                </div>
+              ))}
+            </div>
+          )}
+          {error && <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200">บันทึก/โหลดไม่สำเร็จ: {error}</div>}
           <label className="block text-xs font-semibold text-slate-500">
             ลูกค้า / โครงการ
             <input value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="เช่น บริษัท ตัวอย่าง จำกัด — อาคารสำนักงาน ชั้น 3" className={field} />
@@ -166,13 +248,13 @@ export function QuotePanel({
           </div>
 
           <details className="rounded-2xl ring-1 ring-slate-200">
-            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">ข้อมูลร้านบนใบเสนอราคา</summary>
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">ข้อมูลร้านบนใบเสนอราคา <span className="font-normal text-slate-400">(บันทึกในบัญชีของคุณ)</span></summary>
             <div className="space-y-3 px-4 pb-4">
               <label className="block text-xs font-semibold text-slate-500">ชื่อร้าน / บริษัท
-                <input value={shop.name} onChange={(e) => setShop({ ...shop, name: e.target.value })} placeholder="ชื่อร้านของคุณ" className={field} />
+                <input value={shop.name} onChange={(e) => setShop({ ...shop, name: e.target.value })} onBlur={persistShop} placeholder="ชื่อร้านของคุณ" className={field} />
               </label>
               <label className="block text-xs font-semibold text-slate-500">ที่อยู่ · โทร · เลขผู้เสียภาษี
-                <textarea value={shop.info} onChange={(e) => setShop({ ...shop, info: e.target.value })} rows={2} className={field} />
+                <textarea value={shop.info} onChange={(e) => setShop({ ...shop, info: e.target.value })} onBlur={persistShop} rows={2} className={field} />
               </label>
               <div className="flex gap-3">
                 <label className="block flex-1 text-xs font-semibold text-slate-500">เลขที่
@@ -187,9 +269,15 @@ export function QuotePanel({
         </div>
 
         <div className="flex gap-2 border-t border-slate-200 px-6 py-4 sm:px-7">
-          <button onClick={() => setLines(() => [])} disabled={!lines.length} className="rounded-xl px-4 py-3 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40">ล้าง</button>
+          <button onClick={newQuote} title="ใบเสนอราคาใหม่" className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">
+            <FilePlus2 size={15} /> <span className="hidden sm:inline">ใบใหม่</span>
+          </button>
+          <button onClick={save} disabled={!lines.length || status === 'saving'} className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-navy-800 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40">
+            {status === 'saving' ? <Loader2 size={15} className="animate-spin" /> : status === 'saved' ? <Check size={15} className="text-emerald-600" /> : <Save size={15} />}
+            {status === 'saved' ? 'บันทึกแล้ว' : 'บันทึก'}
+          </button>
           <button onClick={shareLine} disabled={!lines.length} className="flex items-center gap-1.5 rounded-xl px-4 py-3 text-sm font-semibold text-navy-800 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40">
-            <Share2 size={15} /> แชร์ LINE
+            <Share2 size={15} /> <span className="hidden sm:inline">แชร์</span> LINE
           </button>
           <button onClick={() => window.print()} disabled={!lines.length} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy-800 px-4 py-3 text-sm font-semibold text-white hover:bg-navy-900 disabled:opacity-40">
             <Printer size={16} /> พิมพ์ / บันทึก PDF

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, Check, Info, LayoutGrid, List, Plus, Search, ShoppingBag, X } from 'lucide-react'
+import { ArrowRight, Check, Info, LayoutGrid, List, LogOut, Plus, Search, ShoppingBag, X } from 'lucide-react'
+import { useAuth } from './auth/AuthProvider'
 import type { Item, QuoteLine, Row, Series } from './types'
 import { BTU_RANGES, baht, catalog, categoryById, items, kbtu, matchItem, num, useLocalState, type Filters } from './lib'
 import { Chip, Segmented, SeriesBadges, StarLogo } from './components/ui'
@@ -19,6 +20,12 @@ export default function App() {
   const [quoteOpen, setQuoteOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const set = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }))
+  const { session, signOut } = useAuth()
+  const logout = async () => {
+    if (!window.confirm('ออกจากระบบ?')) return
+    for (const k of Object.keys(localStorage)) if (k.startsWith('quote.')) localStorage.removeItem(k)
+    await signOut()
+  }
 
   const hits = useMemo(() => items.filter((it) => matchItem(it, f)), [f])
   const hitSeries = useMemo(() => {
@@ -84,6 +91,9 @@ export default function App() {
               {quoteQty > 0 && (
                 <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-star px-1 text-[11px] font-bold">{quoteQty}</span>
               )}
+            </button>
+            <button onClick={logout} title={`ออกจากระบบ (${session?.user.email ?? ''})`} aria-label="ออกจากระบบ" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+              <LogOut size={17} />
             </button>
           </div>
           {/* Categories */}
