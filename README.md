@@ -7,10 +7,22 @@ A web catalog and price list built from `แฟ้มราคาปี 2569.pdf
 - `web/`: Vite + React + Tailwind app (`cd web && npm install && npm run dev`)
 - `web/public/pages`, `web/public/crops`: page images and product photos rendered from the PDF
 
-## Supabase (login + saved quotations)
+## Supabase (login, member approval, catalog, saved quotations)
+
+The catalog and prices live in Supabase and are readable only by approved members; they are not bundled into the web app.
 
 1. Create a free project at supabase.com.
-2. SQL Editor → paste `supabase/schema.sql` → Run (creates `profiles` and `quotes` with row-level security).
-3. Authentication → Users → **Add user** for each salesperson (sign-up from the app is off unless `VITE_ALLOW_SIGNUP=true`).
-4. Copy `web/.env.example` to `web/.env.local` and fill in Project URL and the anon/publishable key (Project Settings → API).
+2. SQL Editor → run each file in `supabase/migrations/` once, in filename order:
+   - `…_init.sql`: profiles + quotes
+   - `…_members_catalog.sql`: members with admin approval, protected catalog table
+   - `…_seed_catalog.sql`: the price list (regenerate with `python3 data/seed_sql.py` after `data/build.py`)
+   All files are safe to re-run.
+3. The first account that signs up becomes the admin. Later sign-ups wait in **สมาชิก** (admin page) until approved.
+4. Copy `web/.env.example` to `web/.env.local` and fill in the Project URL and the publishable/anon key.
 5. Restart `npm run dev`.
+
+## Deploying on Vercel
+
+`vercel.json` builds the `web/` folder. In the Vercel project add the environment variables
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, then redeploy. In Supabase → Authentication → URL Configuration
+set the Site URL to the Vercel domain.

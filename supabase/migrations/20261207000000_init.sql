@@ -1,4 +1,4 @@
--- Star-Aire catalog: run once in Supabase → SQL Editor → New query → Run.
+-- 1/3 Base tables (already applied on bsmart-air). Safe to re-run.
 -- Every table has Row Level Security: each signed-in user sees only their own rows.
 
 -- Shop details printed on quotations (one row per user)
@@ -11,8 +11,11 @@ create table if not exists public.profiles (
 
 alter table public.profiles enable row level security;
 
-create policy "profiles: read own"   on public.profiles for select using ((select auth.uid()) = id);
+drop policy if exists "profiles: read own" on public.profiles;
+create policy "profiles: read own" on public.profiles for select using ((select auth.uid()) = id);
+drop policy if exists "profiles: insert own" on public.profiles;
 create policy "profiles: insert own" on public.profiles for insert with check ((select auth.uid()) = id);
+drop policy if exists "profiles: update own" on public.profiles;
 create policy "profiles: update own" on public.profiles for update using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
 
 -- Saved quotations
@@ -33,7 +36,11 @@ create index if not exists quotes_user_created_idx on public.quotes (user_id, cr
 
 alter table public.quotes enable row level security;
 
-create policy "quotes: read own"   on public.quotes for select using ((select auth.uid()) = user_id);
+drop policy if exists "quotes: read own" on public.quotes;
+create policy "quotes: read own" on public.quotes for select using ((select auth.uid()) = user_id);
+drop policy if exists "quotes: insert own" on public.quotes;
 create policy "quotes: insert own" on public.quotes for insert with check ((select auth.uid()) = user_id);
+drop policy if exists "quotes: update own" on public.quotes;
 create policy "quotes: update own" on public.quotes for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+drop policy if exists "quotes: delete own" on public.quotes;
 create policy "quotes: delete own" on public.quotes for delete using ((select auth.uid()) = user_id);

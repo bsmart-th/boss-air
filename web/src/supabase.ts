@@ -6,4 +6,5 @@ const key = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? import.meta.env.VITE_SUPA
 /** null when the project has not been configured yet (no .env.local). */
 export const supabase: SupabaseClient | null = url && key ? createClient(url, key) : null
 
-export const allowSignup = import.meta.env.VITE_ALLOW_SIGNUP === 'true'
+/** Sign-up is on by default (new accounts wait for admin approval). */
+export const allowSignup = import.meta.env.VITE_ALLOW_SIGNUP !== 'false'

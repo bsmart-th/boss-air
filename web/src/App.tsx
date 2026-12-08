@@ -1,23 +1,37 @@
-import { useMemo, useState } from 'react'
-import { ArrowRight, Check, Info, LayoutGrid, List, LogOut, Plus, Search, ShoppingBag, X } from 'lucide-react'
-import { useAuth } from './auth/AuthProvider'
-import type { Item, QuoteLine, Row, Series } from './types'
-import { BTU_RANGES, baht, catalog, categoryById, items, kbtu, matchItem, num, useLocalState, type Filters } from './lib'
-import { Chip, Segmented, SeriesBadges, StarLogo } from './components/ui'
+import { useEffect, useMemo, useState } from 'react'
+import { Info, LayoutGrid, List, LogOut, Search, ShieldCheck, ShoppingBag, X } from 'lucide-react'
+import { useAuth, useIsAdmin } from './auth/AuthProvider'
+import type { Item, QuoteDoc, Row, Series } from './types'
+import { BTU_RANGES, baht, catalog, categoryById, items, matchItem, num, useLocalState, type Filters } from './lib'
+import { Chip, Segmented, StarLogo } from './components/ui'
 import { SeriesDrawer } from './components/SeriesDrawer'
-import { QuotePanel, quoteTotals } from './components/QuotePanel'
+import { QuotePanel } from './components/QuotePanel'
+import { AdminPanel, usePendingCount } from './components/AdminPanel'
+import { defaultPricing, newDoc, normalizeDoc, rebaseOldLines, sellPrice, totals, uid, type Pricing } from './quote'
 import { InfoDrawer } from './components/InfoDrawer'
+import { SeriesCard, SeriesList } from './components/ProductViews'
 
 type View = 'grid' | 'table'
-type Sort = 'btu' | 'price-asc' | 'price-desc'
 
 export default function App() {
   const [f, setF] = useState<Filters>({ q: '', category: null, btu: null, inverter: 'all', voltage: 'all' })
   const [view, setView] = useLocalState<View>('view', 'grid')
-  const [sort, setSort] = useState<Sort>('btu')
   const [open, setOpen] = useState<{ s: Series; key?: string } | null>(null)
-  const [quote, setQuote] = useLocalState<QuoteLine[]>('quote.lines', [])
+  const [rawDoc, setDoc] = useLocalState<QuoteDoc>('quote.doc', newDoc(''))
+  // drafts saved by older versions lack newer fields (document type, copies…)
+  const doc = useMemo(() => normalizeDoc(rawDoc), [rawDoc])
+  useEffect(() => {
+    // only the working draft — saved documents keep the prices they were issued with
+    const lines = rebaseOldLines(normalizeDoc(rawDoc).lines)
+    if (lines) setDoc((d) => ({ ...normalizeDoc(d), lines }))
+  }, [rawDoc, setDoc])
+  const [quoteId, setQuoteId] = useLocalState<string | null>('quote.id', null)
+  const [pricing] = useLocalState<Pricing>('pref.pricing', defaultPricing)
+  const quote = doc.lines
   const [quoteOpen, setQuoteOpen] = useState(false)
+  const isAdmin = useIsAdmin()
+  const [adminOpen, setAdminOpen] = useState(false)
+  const [pending, refreshPending] = usePendingCount(isAdmin)
   const [infoOpen, setInfoOpen] = useState(false)
   const set = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }))
   const { session, signOut } = useAuth()
@@ -33,13 +47,7 @@ export default function App() {
     for (const it of hits) m.set(it.series.id, [...(m.get(it.series.id) ?? []), it])
     return catalog.series.filter((s) => m.has(s.id)).map((s) => ({ s, rows: m.get(s.id)! }))
   }, [hits])
-  const sortedHits = useMemo(() => {
-    const a = [...hits]
-    if (sort === 'btu') a.sort((x, y) => (x.btu ?? 0) - (y.btu ?? 0) || (x.price ?? 0) - (y.price ?? 0))
-    if (sort === 'price-asc') a.sort((x, y) => (x.price ?? 0) - (y.price ?? 0))
-    if (sort === 'price-desc') a.sort((x, y) => (y.price ?? 0) - (x.price ?? 0))
-    return a
-  }, [hits, sort])
+  const inQuote = useMemo(() => new Set(quote.map((l) => l.ref ?? '')), [quote])
 
   const catCount = useMemo(() => {
     const m: Record<string, number> = {}
@@ -47,19 +55,22 @@ export default function App() {
     return m
   }, [f])
 
+  /** Adding the same catalog row again bumps its quantity; use “ทำซ้ำ” in the editor for a separate line. */
   const addToQuote = (s: Series, r: Row, key: string) =>
-    setQuote((ls) =>
-      ls.some((l) => l.key === key)
-        ? ls.map((l) => (l.key === key ? { ...l, qty: l.qty + 1 } : l))
-        : [...ls, {
-            key, seriesId: s.id, model: r.model ?? s.name, btu: r.btu, price: r.price ?? 0, qty: 1,
-            label: `${categoryById[s.category].th}${s.inverter ? ' Inverter' : ''}`,
-            desc: `แอร์${s.category === 'others' ? '' : categoryById[s.category].th} STAR-AIRE${s.inverter ? ' Inverter' : ''}${r.btu ? ` ${num(r.btu)} BTU` : ''}`,
-          }],
-    )
+    setDoc((d) => {
+      if (d.lines.some((l) => l.ref === key))
+        return { ...d, lines: d.lines.map((l) => (l.ref === key ? { ...l, qty: l.qty + 1 } : l)) }
+      const cat = categoryById[s.category]
+      const title = `${s.category === 'others' ? s.descTh || s.name : `แอร์${cat.th}`} STAR-AIRE${s.inverter ? ' Inverter' : ''}${r.btu ? ` ${num(r.btu)} BTU` : ''}`
+      const spec = [s.refrigerant && `น้ำยา ${s.refrigerant}`, s.descTh.includes('เบอร์') && 'ฉลากเบอร์ 5', r.voltage, r.compressor].filter(Boolean).join(' · ')
+      const desc = [`รุ่น ${r.model ?? s.name}`, spec].filter(Boolean).join('\n')
+      return {
+        ...d,
+        lines: [...d.lines, { key: uid(), ref: key, seriesId: s.id, model: r.model ?? s.name, btu: r.btu, title, desc, qty: 1, unit: 'ชุด', list: r.price ?? 0, price: sellPrice(r.price ?? 0, { ...defaultPricing, ...pricing }), discount: 0 }],
+      }
+    })
   const quoteQty = quote.reduce((a, l) => a + l.qty, 0)
-  const [discount] = useLocalState('quote.discount', 0)
-  const quoteTotal = quoteTotals(quote, discount).total
+  const quoteTotal = totals(doc).grand
   const anyFilter = f.q || f.btu || f.inverter !== 'all' || f.voltage !== 'all'
 
   return (
@@ -83,7 +94,13 @@ export default function App() {
                 </button>
               )}
             </div>
-            <button onClick={() => setInfoOpen(true)} className="ml-auto flex items-center gap-1.5 rounded-xl px-2 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 sm:px-3">
+            {isAdmin && (
+              <button onClick={() => setAdminOpen(true)} className="relative ml-auto flex items-center gap-1.5 rounded-xl px-2 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 sm:px-3">
+                <ShieldCheck size={16} /> <span className="hidden sm:inline">สมาชิก</span>
+                {pending > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-star px-1 text-[11px] font-bold text-white">{pending}</span>}
+              </button>
+            )}
+            <button onClick={() => setInfoOpen(true)} className={`${isAdmin ? '' : 'ml-auto '} flex items-center gap-1.5 rounded-xl px-2 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 sm:px-3`}>
               <Info size={16} /> <span className="hidden sm:inline">ข้อมูลตัวแทน</span>
             </button>
             <button onClick={() => setQuoteOpen(true)} className="relative flex items-center gap-1.5 rounded-xl bg-navy-800 px-3 py-2 text-sm font-semibold text-white hover:bg-navy-900">
@@ -132,7 +149,7 @@ export default function App() {
           {/* Filter bar */}
           <div className="z-20 -mx-4 sm:sticky sm:top-[105px] mt-4 flex flex-wrap items-center gap-2 border-b border-slate-200/70 bg-slate-50/95 px-4 py-2.5 backdrop-blur">
             <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
-              <span className="mr-1 text-xs font-semibold text-slate-500">BTU</span>
+              <span className="mr-1 whitespace-nowrap text-xs font-semibold text-slate-500">ขนาด BTU</span>
               {BTU_RANGES.map((r) => (
                 <Chip key={r.id} active={f.btu === r.id} onClick={() => set({ btu: f.btu === r.id ? null : r.id })}>{r.label}</Chip>
               ))}
@@ -141,11 +158,18 @@ export default function App() {
             <Segmented value={f.inverter} onChange={(v) => set({ inverter: v })} options={[{ value: 'all', label: 'ทุกระบบ' }, { value: 'inv', label: 'Inverter' }, { value: 'fixed', label: 'ธรรมดา' }]} />
             <Segmented value={f.voltage} onChange={(v) => set({ voltage: v })} options={[{ value: 'all', label: 'ทุกไฟ' }, { value: '220', label: '220V' }, { value: '380', label: '380V' }]} />
             <div className="ml-auto flex items-center gap-2">
-              <span className="text-xs text-slate-500 tabular">พบ {hits.length} รุ่น</span>
+              <span className="text-xs text-slate-500 tabular">พบ {hits.length} รุ่น · <span className="font-semibold">ราคาส่งรวม VAT</span></span>
               {anyFilter && (
                 <button onClick={() => setF({ q: '', category: f.category, btu: null, inverter: 'all', voltage: 'all' })} className="text-xs font-semibold text-star hover:underline">ล้างตัวกรอง</button>
               )}
-              <Segmented value={view} onChange={setView} options={[{ value: 'grid', label: <span className="flex items-center gap-1"><LayoutGrid size={13} />การ์ด</span> }, { value: 'table', label: <span className="flex items-center gap-1"><List size={13} />ตาราง</span> }]} />
+              <div className="flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="รูปแบบการแสดงผล">
+                {([['grid', LayoutGrid, 'แบบการ์ด'], ['table', List, 'แบบรายการ']] as const).map(([v, Icon, label]) => (
+                  <button key={v} onClick={() => setView(v)} title={label} aria-label={label} aria-pressed={view === v}
+                    className={`rounded-md p-1.5 transition ${view === v ? 'bg-white text-navy-800 shadow-sm' : 'text-slate-400 hover:text-slate-700'}`}>
+                    <Icon size={18} />
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -156,101 +180,32 @@ export default function App() {
             </div>
           )}
 
-          {view === 'grid' &&
-            (f.category ? [f.category] : catalog.categories.map((c) => c.id)).map((cid) => {
-              const group = hitSeries.filter((x) => x.s.category === cid)
-              if (!group.length) return null
-              const c = categoryById[cid]
-              return (
-                <section key={cid} className="mt-8">
-                  <div className="mb-3 flex items-baseline gap-3">
-                    <h2 className="text-lg font-bold text-navy-900">{c.th}</h2>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{c.en}</span>
-                  </div>
+          {(f.category ? [f.category] : catalog.categories.map((c) => c.id)).map((cid) => {
+            const group = hitSeries.filter((x) => x.s.category === cid)
+            if (!group.length) return null
+            const c = categoryById[cid]
+            return (
+              <section key={cid} className="mt-8">
+                <div className="mb-3 flex items-baseline gap-3">
+                  <h2 className="text-lg font-bold text-navy-900">{c.th}</h2>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{c.en}</span>
+                </div>
+                {view === 'grid' ? (
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {group.map(({ s, rows }) => (
-                      <SeriesCard key={s.id} s={s} rows={rows} onOpen={() => setOpen({ s })} />
+                      <SeriesCard key={s.id} s={s} rows={rows} inQuote={inQuote} onOpen={() => setOpen({ s })} onAdd={addToQuote} />
                     ))}
                   </div>
-                </section>
-              )
-            })}
-
-          {view === 'table' && hits.length > 0 && (
-            <ul className="mt-4 space-y-2 sm:hidden">
-              {sortedHits.map((it) => {
-                const added = quote.some((q) => q.key === it.key)
-                return (
-                  <li key={it.key} className="flex items-center gap-3 rounded-2xl bg-white px-3.5 py-3 ring-1 ring-slate-200">
-                    <button className="min-w-0 flex-1 text-left" onClick={() => setOpen({ s: it.series, key: it.key })}>
-                      <div className="text-xs text-slate-500">{num(it.btu)} BTU · {categoryById[it.series.category].th}</div>
-                      <div className="truncate text-sm font-semibold text-slate-800">{it.model}</div>
-                      <div className={`text-[11px] font-semibold ${it.series.inverter ? 'text-violet-700' : 'text-slate-500'}`}>
-                        {it.series.inverter ? 'INVERTER' : 'ธรรมดา'} <span className="text-emerald-700">· {it.series.refrigerant ?? '—'}</span>
-                      </div>
-                    </button>
-                    <div className="text-base font-bold text-navy-800 tabular">{baht(it.price)}</div>
-                    <button
-                      onClick={() => addToQuote(it.series, it, it.key)}
-                      aria-label="เพิ่มลงใบเสนอราคา"
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${added ? 'bg-emerald-600 text-white' : 'bg-navy-50 text-navy-700'}`}
-                    >
-                      {added ? <Check size={18} /> : <Plus size={18} />}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-
-          {view === 'table' && hits.length > 0 && (
-            <div className="mt-5 hidden overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200 sm:block">
-              <table className="w-full text-sm tabular">
-                <thead className="sticky top-0 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <SortTh label="BTU/hr" active={sort === 'btu'} onClick={() => setSort('btu')} right />
-                    <th className="px-3 py-2.5 text-left font-semibold">รุ่น</th>
-                    <th className="px-3 py-2.5 text-left font-semibold">ประเภท</th>
-                    <th className="px-3 py-2.5 text-left font-semibold">ระบบ</th>
-                    <SortTh label="ราคา" active={sort.startsWith('price')} onClick={() => setSort(sort === 'price-asc' ? 'price-desc' : 'price-asc')} right />
-                    <th className="w-10" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {sortedHits.map((it) => {
-                    const added = quote.some((q) => q.key === it.key)
-                    return (
-                      <tr key={it.key} className="cursor-pointer hover:bg-navy-50/50" onClick={() => setOpen({ s: it.series, key: it.key })}>
-                        <td className="px-3 py-2.5 text-right font-semibold text-navy-900">{num(it.btu)}</td>
-                        <td className="px-3 py-2.5">
-                          <div className="font-medium text-slate-800">{it.model}</div>
-                          <div className="text-xs text-slate-500">{[it.voltage, it.compressor, it.extra].filter(Boolean).join(' · ')}</div>
-                        </td>
-                        <td className="px-3 py-2.5 text-slate-600">
-                          <div>{categoryById[it.series.category].th}</div>
-                          <div className="text-xs text-slate-400">{it.series.name}</div>
-                        </td>
-                        <td className="px-3 py-2.5 text-xs">
-                          <span className={it.series.inverter ? 'font-semibold text-violet-700' : 'text-slate-500'}>{it.series.inverter ? 'Inverter' : 'ธรรมดา'}</span>
-                          <span className="text-slate-400"> · {it.series.refrigerant ?? '—'}</span>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right text-base font-bold text-navy-800">{baht(it.price)}</td>
-                        <td className="pr-2">
-                          <button
-                            onClick={(e) => { e.stopPropagation(); addToQuote(it.series, it, it.key) }}
-                            className={`rounded-lg p-1.5 ${added ? 'bg-emerald-500 text-white' : 'bg-navy-50 text-navy-700 hover:bg-navy-800 hover:text-white'}`}
-                            title="เพิ่มลงใบเสนอราคา"
-                          >
-                            <Plus size={16} />
-                          </button>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+                ) : (
+                  <div className="space-y-3">
+                    {group.map(({ s, rows }) => (
+                      <SeriesList key={s.id} s={s} rows={rows} inQuote={inQuote} onOpen={(key) => setOpen({ s, key })} onAdd={addToQuote} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )
+          })}
 
           <footer className="mt-16 border-t border-slate-200 pt-6 text-xs text-slate-500">
             ข้อมูลจาก “{catalog.meta.source}” · ราคารวม VAT 7% เป็นราคาขายส่งสุทธิถึงตัวแทนจำหน่าย · ราคาอาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า
@@ -269,7 +224,8 @@ export default function App() {
       )}
       <SeriesDrawer key={open?.s.id} series={open?.s ?? null} highlight={open?.key} onClose={() => setOpen(null)} quote={quote} onAdd={addToQuote}
         onOpenQuote={() => { setOpen(null); setQuoteOpen(true) }} />
-      <QuotePanel open={quoteOpen} onClose={() => setQuoteOpen(false)} lines={quote} setLines={setQuote} />
+      <QuotePanel open={quoteOpen} onClose={() => setQuoteOpen(false)} doc={doc} setDoc={setDoc} quoteId={quoteId} setQuoteId={setQuoteId} />
+      <AdminPanel open={adminOpen} onClose={() => { setAdminOpen(false); refreshPending() }} />
       <InfoDrawer open={infoOpen} onClose={() => setInfoOpen(false)} />
     </div>
   )
@@ -296,44 +252,5 @@ function Stat({ n, t }: { n: string; t: string }) {
       <div className="text-xl font-bold">{n}</div>
       <div className="mt-0.5 text-[10px] leading-tight text-navy-100">{t}</div>
     </div>
-  )
-}
-
-function SortTh({ label, active, onClick, right }: { label: string; active: boolean; onClick: () => void; right?: boolean }) {
-  return (
-    <th className={`px-3 py-2.5 font-semibold ${right ? 'text-right' : 'text-left'}`}>
-      <button onClick={onClick} className={active ? 'text-navy-800' : 'hover:text-slate-800'}>
-        {label} {active ? '↕' : ''}
-      </button>
-    </th>
-  )
-}
-
-function SeriesCard({ s, rows, onOpen }: { s: Series; rows: Item[]; onOpen: () => void }) {
-  const prices = rows.map((r) => r.price).filter((p): p is number => p != null)
-  const btus = rows.map((r) => r.btu).filter((p): p is number => p != null)
-  const filtered = rows.length !== s.rowCount
-  return (
-    <button onClick={onOpen} className="group flex flex-col overflow-hidden rounded-2xl bg-white text-left ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-navy-900/5 hover:ring-navy-200">
-      <div className="relative aspect-[16/8] overflow-hidden bg-gradient-to-b from-navy-50 to-white">
-        <img src={`/${s.image}`} alt={s.name} loading="lazy" className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]" />
-      </div>
-      <div className="flex flex-1 flex-col p-4">
-        <div className="text-base font-bold leading-snug text-navy-900">{s.name}</div>
-        <div className="mt-0.5 line-clamp-1 text-xs text-slate-500">{s.descTh}</div>
-        <div className="mt-2.5"><SeriesBadges s={s} /></div>
-        <div className="mt-auto flex items-end justify-between gap-3 pt-4">
-          <div>
-            <div className="text-[11px] font-medium text-slate-400">{btus.length ? `${kbtu(Math.min(...btus))} – ${kbtu(Math.max(...btus))} BTU` : `${rows.length} รุ่น`}</div>
-            <div className="text-lg font-bold text-navy-800 tabular">
-              <span className="text-xs font-medium text-slate-400">เริ่ม </span>{baht(Math.min(...prices))}
-            </div>
-          </div>
-          <span className="flex items-center gap-1 rounded-lg bg-navy-50 px-2.5 py-1.5 text-xs font-semibold text-navy-700 transition group-hover:bg-navy-800 group-hover:text-white">
-            {filtered ? `${rows.length}/${s.rowCount}` : s.rowCount} รุ่น <ArrowRight size={13} />
-          </span>
-        </div>
-      </div>
-    </button>
   )
 }

@@ -70,12 +70,90 @@ export interface Item extends Row {
 }
 
 export interface QuoteLine {
+  /** unique per line (the same product may appear on several lines) */
   key: string
-  seriesId: string
-  model: string
-  btu: number | null
-  price: number
+  /** catalog item key (`series-table-row`) or accessory key; empty for custom lines */
+  ref?: string
+  seriesId?: string
+  model?: string
+  btu?: number | null
+  /** bold first line on the document */
+  title: string
+  /** free text under the title (multi-line) */
+  desc: string
   qty: number
-  label: string
-  desc?: string
+  unit: string
+  price: number
+  /** per-line discount in baht */
+  discount: number
+  /** catalog price before VAT (what the dealer pays); never printed */
+  cost?: number
+  /** catalog price — the selling price before VAT when profit is 0% */
+  list?: number
+}
+
+export interface Customer {
+  code: string
+  name: string
+  taxId: string
+  branch: string
+  address: string
+  contact: string
+  phone: string
+  email: string
+}
+
+export type DocKind = 'quotation' | 'invoice' | 'receipt'
+
+export interface QuoteDoc {
+  /** quotation, billing note/invoice or receipt — same lines and totals, different paper */
+  kind: DocKind
+  no: string
+  /** number of the document this one was made from (e.g. the quotation of an invoice) */
+  refNo: string
+  /** print an original and a copy (ต้นฉบับ / สำเนา) */
+  copies: boolean
+  /** receipts: how the customer paid */
+  paidBy: string
+  /** ISO date yyyy-mm-dd */
+  date: string
+  validDays: number
+  customer: Customer
+  lines: QuoteLine[]
+  /** discount on the subtotal, as % or baht */
+  discount: number
+  discountType: 'percent' | 'baht'
+  /** deduct 3% withholding tax (หัก ณ ที่จ่าย) from the amount payable */
+  withholding: boolean
+  /** print per-model conditions from the price book (warranty, what is not included…) */
+  productNotes: boolean
+  notes: string
+  seller: string
+}
+
+export interface Company {
+  name: string
+  branch: string
+  taxId: string
+  address: string
+  phone: string
+  email: string
+  website: string
+  /** data: URL, resized on upload */
+  logo: string
+  defaultNotes: string
+  /** bank accounts / how to pay, printed on quotations and invoices */
+  payment: string
+}
+
+export interface Member {
+  user_id: string
+  email: string
+  full_name: string
+  phone: string
+  company: string
+  status: 'pending' | 'approved' | 'rejected'
+  role: 'user' | 'admin'
+  created_at: string
+  reviewed_at: string | null
 }

@@ -1,59 +1,65 @@
-import { useEffect, useState } from 'react'
-import { Check, FilePlus2, FolderOpen, Loader2, Minus, Plus, Printer, Save, Share2, Trash2, Wrench, X } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  ArrowDown, ArrowUp, Building2, Check, ChevronDown, Copy, FilePlus2, FolderOpen, ImagePlus, Loader2, PenLine,
+  Plus, Printer, Save, Search, Share2, Trash2, User, Wrench, X,
+} from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
-import { deleteQuote, listQuotes, loadShop, saveQuote, saveShop, type SavedQuote, type Shop } from '../db'
-import type { QuoteLine } from '../types'
+import { deleteQuote, listQuotes, loadCompany, saveCompany, saveQuote, type SavedQuote } from '../db'
+import type { Company, DocKind, QuoteDoc, QuoteLine } from '../types'
 import { baht, catalog, num, useLocalState } from '../lib'
+import {
+  CHAINED_3, DOC_KINDS, PAID_BY, addDays, bahtText, defaultPricing, emptyCompany, lineCost, lineRefs, lineSellPrice, pricingFor, profitOf, sellPrice, shipCost, unitCost as unitCostOf, type Pricing, productNotes, lineGross, lineNet, money, newDoc, nextQuoteNo, normalizeDoc,
+  thaiDate, totals, uid,
+} from '../quote'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const accessories: { group: string; item: string; pricePerSet: number }[] = (catalog.accessories as any)?.options ?? []
+const accessories = (): { group: string; item: string; pricePerSet: number }[] => (catalog.accessories as any)?.options ?? []
 
-const money = (n: number) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const today = () => new Date().toLocaleDateString('th-TH', { dateStyle: 'long' })
-const defaultNo = () => {
-  const d = new Date()
-  const p2 = (n: number) => String(n).padStart(2, '0')
-  return `QT-${d.getFullYear() + 543}-${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`
-}
+const field =
+  'block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-navy-500 focus:ring-2 focus:ring-navy-100'
 
-export function quoteTotals(lines: QuoteLine[], discount: number) {
-  const subtotal = lines.reduce((a, l) => a + l.price * l.qty, 0)
-  const disc = Math.round((subtotal * discount) / 100)
-  const total = subtotal - disc
-  return { subtotal, disc, total, vat: Math.round((total * 7) / 107) }
-}
-
-export function QuotePanel({
-  open,
-  onClose,
-  lines,
-  setLines,
-}: {
+export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: {
   open: boolean
   onClose: () => void
-  lines: QuoteLine[]
-  setLines: (f: (l: QuoteLine[]) => QuoteLine[]) => void
+  doc: QuoteDoc
+  setDoc: (f: (d: QuoteDoc) => QuoteDoc) => void
+  quoteId: string | null
+  setQuoteId: (id: string | null) => void
 }) {
-  const [customer, setCustomer] = useLocalState('quote.customer', '')
-  const [discount, setDiscount] = useLocalState('quote.discount', 0)
   const { session } = useAuth()
   const userId = session?.user.id ?? ''
-  const [shop, setShop] = useState<Shop>({ name: '', info: '' })
-  const [quoteNo, setQuoteNo] = useLocalState('quote.no', defaultNo())
-  const [quoteId, setQuoteId] = useLocalState<string | null>('quote.id', null)
+  const [company, setCompany] = useState<Company>(emptyCompany)
   const [saved, setSaved] = useState<SavedQuote[]>([])
   const [showSaved, setShowSaved] = useState(false)
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [error, setError] = useState<string | null>(null)
-  const [validDays, setValidDays] = useLocalState('quote.validDays', 30)
   const [showAcc, setShowAcc] = useState(false)
-  const t = quoteTotals(lines, discount)
+  const [tab, setTab] = useState<'edit' | 'preview'>('edit')
+  const [storedPricing, setPricing] = useLocalState<Pricing>('pref.pricing', defaultPricing)
+  const pricing = { ...defaultPricing, ...storedPricing }
+  const setP = (p: Partial<Pricing>) => setPricing((x) => ({ ...defaultPricing, ...x, ...p }))
+  const [companyLoaded, setCompanyLoaded] = useState(false)
+  const [customDiscount, setCustomDiscount] = useState(false)
+  const t = totals(doc)
+  const kind = DOC_KINDS[doc.kind]
+  const patch = (p: Partial<QuoteDoc>) => setDoc((d) => ({ ...d, ...p }))
 
   useEffect(() => {
     if (!open || !userId) return
-    loadShop(userId).then(setShop).catch((e) => setError(e.message))
-    listQuotes().then(setSaved).catch((e) => setError(e.message))
-  }, [open, userId])
+    loadCompany(userId)
+      .then((c) => {
+        setCompany(c)
+        setCompanyLoaded(true)
+        setDoc((d) => (d.notes || d.kind !== 'quotation' ? d : { ...d, notes: c.defaultNotes }))
+      })
+      .catch((e) => setError(e.message))
+    listQuotes()
+      .then((qs) => {
+        setSaved(qs)
+        setDoc((d) => (d.no ? d : { ...d, no: nextQuoteNo(qs.map((q) => q.quote_no), d.kind) }))
+      })
+      .catch((e) => setError(e.message))
+  }, [open, userId, setDoc])
 
   useEffect(() => {
     if (!open) return
@@ -66,24 +72,56 @@ export function QuotePanel({
     }
   }, [open, onClose])
   if (!open) return null
+  const preset = doc.discount === 0 ? 'none' : doc.discountType === 'percent' && CHAINED_3.some((c) => c.pct === doc.discount) ? String(doc.discount) : 'custom'
+  const discountChoice = customDiscount ? 'custom' : preset
 
-  const qty = (key: string, d: number) =>
-    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, qty: Math.max(1, l.qty + d) } : l)))
-  const addAcc = (i: number) => {
-    const a = accessories[i]
-    const key = `acc-${i}`
-    setLines((ls) =>
-      ls.some((l) => l.key === key)
-        ? ls.map((l) => (l.key === key ? { ...l, qty: l.qty + 1 } : l))
-        : [...ls, { key, seriesId: 'acc', model: a.group, btu: null, price: a.pricePerSet, qty: 1, label: `อุปกรณ์เสริม · ${a.item}`, desc: a.group }],
-    )
+  const outdated = doc.lines.filter((l) => { const p = lineSellPrice(l, pricing); return p != null && p !== l.price }).length
+  const pf = profitOf(doc, pricing)
+  const applyMarkup = () =>
+    setDoc((d) => ({ ...d, lines: d.lines.map((l) => { const p = lineSellPrice(l, pricing); return p == null ? l : { ...l, price: p } }) }))
+  const openCompany = () => {
+    const el = document.getElementById('sec-company') as HTMLDetailsElement | null
+    if (!el) return
+    el.open = true
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
-  const persistShop = () => saveShop(userId, shop).catch((e) => setError(e.message))
+
+  /* ── line helpers ── */
+  const setLine = (key: string, p: Partial<QuoteLine>) =>
+    setDoc((d) => ({ ...d, lines: d.lines.map((l) => (l.key === key ? { ...l, ...p } : l)) }))
+  const removeLine = (key: string) => setDoc((d) => ({ ...d, lines: d.lines.filter((l) => l.key !== key) }))
+  const duplicateLine = (key: string) =>
+    setDoc((d) => {
+      const i = d.lines.findIndex((l) => l.key === key)
+      const copy = { ...d.lines[i], key: uid() }
+      return { ...d, lines: [...d.lines.slice(0, i + 1), copy, ...d.lines.slice(i + 1)] }
+    })
+  const moveLine = (key: string, dir: -1 | 1) =>
+    setDoc((d) => {
+      const i = d.lines.findIndex((l) => l.key === key)
+      const j = i + dir
+      if (j < 0 || j >= d.lines.length) return d
+      const lines = [...d.lines]
+      ;[lines[i], lines[j]] = [lines[j], lines[i]]
+      return { ...d, lines }
+    })
+  const addCustom = () =>
+    setDoc((d) => ({ ...d, lines: [...d.lines, { key: uid(), title: '', desc: '', qty: 1, unit: 'รายการ', price: 0, discount: 0 }] }))
+  const addAcc = (i: number) => {
+    const a = accessories()[i]
+    setDoc((d) => ({
+      ...d,
+      lines: [...d.lines, { key: uid(), ref: `acc-${i}`, seriesId: 'acc', title: a.group, desc: a.item, qty: 1, unit: 'ชุด', list: a.pricePerSet, price: sellPrice(a.pricePerSet, pricingFor({ seriesId: 'acc' }, pricing)), discount: 0 }],
+    }))
+  }
+
+  /* ── persistence ── */
+  const persistCompany = (c = company) => saveCompany(userId, c).catch((e) => setError(e.message))
   const save = async () => {
     setStatus('saving')
     setError(null)
     try {
-      const id = await saveQuote({ quote_no: quoteNo, customer, discount, valid_days: validDays, lines, total: t.total }, quoteId)
+      const id = await saveQuote(doc, t.grand, quoteId)
       setQuoteId(id)
       setSaved(await listQuotes())
       setStatus('saved')
@@ -93,24 +131,43 @@ export function QuotePanel({
       setStatus('idle')
     }
   }
+  const unsavedOk = () => !doc.lines.length || !!quoteId || window.confirm('ใบปัจจุบันยังไม่ได้บันทึก ทำต่อเลย?')
+  const numbers = () => saved.map((q) => q.quote_no)
   const newQuote = () => {
-    setLines(() => [])
-    setCustomer('')
-    setDiscount(0)
+    if (!unsavedOk()) return
+    setDoc(() => newDoc(nextQuoteNo(numbers(), doc.kind), doc.kind === 'quotation' ? company.defaultNotes : '', doc.kind))
     setQuoteId(null)
-    setQuoteNo(defaultNo())
+  }
+  /** Switch document type. A document with content becomes a new document that refers to this one (QT → BL → RE). */
+  const convertTo = (k: DocKind) => {
+    if (k === doc.kind) return
+    const fresh = newDoc(nextQuoteNo(numbers(), k), k === 'quotation' ? company.defaultNotes : '', k)
+    if (!doc.lines.length) {
+      setDoc((d) => ({ ...fresh, customer: d.customer, seller: d.seller }))
+      setQuoteId(null)
+      return
+    }
+    if (!unsavedOk()) return
+    setDoc((d) => ({
+      ...fresh,
+      customer: d.customer, lines: d.lines, discount: d.discount, discountType: d.discountType, withholding: d.withholding, seller: d.seller,
+      refNo: d.no,
+      notes: k === 'quotation' ? d.notes : '',
+    }))
+    setQuoteId(null)
   }
   const openSaved = (q: SavedQuote) => {
-    setLines(() => q.lines)
-    setCustomer(q.customer)
-    setDiscount(Number(q.discount))
-    setValidDays(q.valid_days)
-    setQuoteNo(q.quote_no)
+    setDoc(() => normalizeDoc(q.doc))
     setQuoteId(q.id)
     setShowSaved(false)
   }
+  const copySaved = (q: SavedQuote) => {
+    setDoc(() => { const d = normalizeDoc(q.doc); return { ...d, no: nextQuoteNo(numbers(), d.kind), date: newDoc('').date } })
+    setQuoteId(null)
+    setShowSaved(false)
+  }
   const removeSaved = async (q: SavedQuote) => {
-    if (!window.confirm(`ลบใบเสนอราคา ${q.quote_no}${q.customer ? ` (${q.customer})` : ''} ? ลบแล้วกู้คืนไม่ได้`)) return
+    if (!window.confirm(`ลบ${DOC_KINDS[q.doc.kind].th} ${q.quote_no}${q.customer ? ` (${q.customer})` : ''} ? ลบแล้วกู้คืนไม่ได้`)) return
     try {
       await deleteQuote(q.id)
       if (q.id === quoteId) setQuoteId(null)
@@ -122,227 +179,670 @@ export function QuotePanel({
 
   const shareLine = () => {
     const text = [
-      `ใบเสนอราคา ${quoteNo}${customer ? ` — ${customer}` : ''}`,
-      ...lines.map((l, i) => `${i + 1}. ${l.desc ?? l.model}${l.btu ? ` (${l.model})` : ''} × ${l.qty} = ${num(l.price * l.qty)} บาท`),
-      discount ? `ส่วนลด ${discount}% −${num(t.disc)} บาท` : '',
-      `ยอดสุทธิ ${num(t.total)} บาท (รวม VAT 7%)`,
+      `${kind.th} ${doc.no}${doc.customer.name ? ` — ${doc.customer.name}` : ''}`,
+      ...doc.lines.map((l, i) => `${i + 1}. ${l.title} × ${l.qty} ${l.unit} = ${money(lineNet(l))} บาท`),
+      t.discount ? `ส่วนลด −${money(t.discount)} บาท` : '',
+      `ภาษีมูลค่าเพิ่ม 7% ${money(t.vat)} บาท`,
+      `ยอดรวมทั้งสิ้น ${money(t.grand)} บาท`,
+      t.wht ? `หัก ณ ที่จ่าย 3% −${money(t.wht)} บาท · ยอดชำระ ${money(t.payable)} บาท` : '',
+      company.name ? `\n${company.name}${company.phone ? ` โทร ${company.phone}` : ''}` : '',
     ]
       .filter(Boolean)
       .join('\n')
     window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
   }
 
-  const field = 'mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100'
+  const onLogo = (file: File | undefined) => {
+    if (!file) return
+    const img = new Image()
+    img.onload = () => {
+      const scale = Math.min(1, 480 / img.width, 240 / img.height)
+      const c = document.createElement('canvas')
+      c.width = Math.round(img.width * scale)
+      c.height = Math.round(img.height * scale)
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+      const next = { ...company, logo: c.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.9) }
+      setCompany(next)
+      persistCompany(next)
+      URL.revokeObjectURL(img.src)
+    }
+    img.src = URL.createObjectURL(file)
+  }
+
+  const c = doc.customer
+  const setCust = (p: Partial<QuoteDoc['customer']>) => setDoc((d) => ({ ...d, customer: { ...d.customer, ...p } }))
 
   return (
-    <div className="fixed inset-0 z-50 flex bg-[#e9eef5]">
-      {/* Editor */}
-      <section className="no-print flex w-full flex-col bg-white shadow-2xl shadow-navy-900/10 lg:m-8 lg:mr-0 lg:max-w-[560px] lg:rounded-3xl">
-        <div className="flex items-start justify-between px-6 pb-0 pt-6 sm:px-7">
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#e9eef5] lg:flex-row">
+      {/* mobile tabs */}
+      <div className="no-print flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-2 lg:hidden">
+        <div className="flex flex-1 rounded-lg bg-slate-100 p-0.5 text-sm font-semibold">
+          {(['edit', 'preview'] as const).map((x) => (
+            <button key={x} onClick={() => setTab(x)} className={`flex-1 rounded-md py-1.5 ${tab === x ? 'bg-white text-navy-800 shadow-sm' : 'text-slate-500'}`}>
+              {x === 'edit' ? 'แก้ไข' : 'ดูตัวอย่าง'}
+            </button>
+          ))}
+        </div>
+        <button onClick={onClose} aria-label="ปิด" className="rounded-full p-2 text-slate-500 ring-1 ring-slate-200"><X size={16} /></button>
+      </div>
+
+      {/* ── Editor ── */}
+      <section className={`no-print min-h-0 flex-1 flex-col bg-white shadow-2xl shadow-navy-900/10 lg:m-6 lg:mr-0 lg:flex lg:max-w-[620px] lg:flex-none lg:basis-[620px] lg:rounded-3xl ${tab === 'edit' ? 'flex' : 'hidden'}`}>
+        <div className="hidden items-start justify-between px-6 pt-6 lg:flex">
           <div>
-            <h2 className="text-2xl font-bold text-navy-900">ใบเสนอราคา</h2>
-            <p className="mt-1 text-sm text-slate-500">เลือกรุ่นจากตารางราคา แล้วปรับจำนวนและส่วนลดได้ที่นี่</p>
+            <h2 className="text-2xl font-bold text-navy-900">{kind.th}</h2>
+            <p className="mt-1 text-sm text-slate-500">กรอกข้อมูลลูกค้า ปรับรายการ ส่วนลด แล้วบันทึกหรือพิมพ์เป็น PDF</p>
           </div>
-          <button onClick={onClose} aria-label="ปิด" className="rounded-full p-2 text-slate-500 ring-1 ring-slate-200 hover:text-slate-900">
-            <X size={18} />
-          </button>
+          <button onClick={onClose} aria-label="ปิด" className="rounded-full p-2 text-slate-500 ring-1 ring-slate-200 hover:text-slate-900"><X size={18} /></button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5 sm:px-7">
-          <div className="flex items-center gap-2 text-sm">
-            <span className="rounded-md bg-navy-50 px-2 py-1 font-semibold text-navy-800">{quoteNo}</span>
-            <span className="text-xs text-slate-500">{quoteId ? 'บันทึกในระบบแล้ว' : 'ยังไม่ได้บันทึก'}</span>
-            <button onClick={() => setShowSaved((v) => !v)} className="ml-auto flex items-center gap-1.5 font-semibold text-navy-700 hover:text-navy-900">
+        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 lg:py-5">
+          {companyLoaded && !company.name && (
+            <div className="flex items-center gap-3 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+              <Building2 size={18} className="shrink-0" />
+              <span className="flex-1">ยังไม่ได้ใส่ข้อมูลบริษัท — ชื่อร้าน โลโก้ ที่อยู่ และบัญชีธนาคารจะยังไม่ขึ้นบนเอกสาร</span>
+              <button onClick={openCompany} className="shrink-0 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700">กรอกตอนนี้</button>
+            </div>
+          )}
+          {/* document type */}
+          <div>
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+              {(Object.keys(DOC_KINDS) as DocKind[]).map((k) => (
+                <button key={k} onClick={() => convertTo(k)}
+                  className={`rounded-lg px-2 py-2 leading-tight ${doc.kind === k ? 'bg-white text-navy-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+                  {DOC_KINDS[k].th}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 px-1 text-xs text-slate-500">
+              {doc.lines.length ? 'กดเปลี่ยนประเภท = สร้างเอกสารใหม่จากรายการนี้ (เลขที่ใหม่ อ้างอิงเลขเดิม) ใบเดิมที่บันทึกไว้ยังอยู่' : 'เลือกประเภทเอกสารก่อนเพิ่มรายการ'}
+            </p>
+          </div>
+          {/* doc bar */}
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <input value={doc.no} onChange={(e) => patch({ no: e.target.value })} aria-label="เลขที่เอกสาร"
+              className="w-40 rounded-md bg-navy-50 px-2 py-1 font-semibold text-navy-800 outline-none focus:ring-2 focus:ring-navy-200" />
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${quoteId ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+              {quoteId ? 'บันทึกในระบบแล้ว' : 'ยังไม่ได้บันทึก'}
+            </span>
+            <button onClick={() => setShowSaved((v) => !v)} className="ml-auto flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold text-navy-700 hover:bg-navy-50">
               <FolderOpen size={15} /> ที่บันทึกไว้ ({saved.length})
             </button>
           </div>
-          {showSaved && (
-            <div className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl bg-slate-50 ring-1 ring-slate-200">
-              {saved.length === 0 && <div className="p-4 text-center text-sm text-slate-500">ยังไม่มีใบเสนอราคาที่บันทึกไว้</div>}
-              {saved.map((q) => (
-                <div key={q.id} className={`flex items-center gap-3 px-3 py-2.5 ${q.id === quoteId ? 'bg-amber-50' : ''}`}>
-                  <button onClick={() => openSaved(q)} className="min-w-0 flex-1 text-left">
-                    <div className="truncate text-sm font-semibold text-slate-800">{q.quote_no} · {q.customer || 'ไม่ระบุลูกค้า'}</div>
-                    <div className="text-xs text-slate-500">
-                      {new Date(q.updated_at).toLocaleDateString('th-TH', { dateStyle: 'medium' })} · {q.lines.length} รายการ · {baht(Number(q.total))}
-                    </div>
-                  </button>
-                  <button onClick={() => removeSaved(q)} aria-label={`ลบ ${q.quote_no}`} className="p-1 text-slate-300 hover:text-rose-600"><Trash2 size={15} /></button>
-                </div>
-              ))}
-            </div>
-          )}
+          {showSaved && <SavedList saved={saved} currentId={quoteId} onOpen={openSaved} onCopy={copySaved} onDelete={removeSaved} />}
           {error && <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200">บันทึก/โหลดไม่สำเร็จ: {error}</div>}
-          <label className="block text-xs font-semibold text-slate-500">
-            ลูกค้า / โครงการ
-            <input value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="เช่น บริษัท ตัวอย่าง จำกัด — อาคารสำนักงาน ชั้น 3" className={field} />
-          </label>
 
-          {lines.length === 0 ? (
-            <div className="rounded-2xl border-2 border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">
-              ยังไม่มีรายการ — กดปุ่ม <Plus size={14} className="inline" /> ในตารางราคาเพื่อเพิ่ม
+          {/* customer */}
+          <Section icon={<User size={16} />} title="ลูกค้า" defaultOpen subtitle={c.name || 'ยังไม่ได้ระบุ'}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <F label="ชื่อลูกค้า / บริษัท" className="sm:col-span-2"><input value={c.name} onChange={(e) => setCust({ name: e.target.value })} placeholder="เช่น บริษัท ตัวอย่าง จำกัด" className={field} /></F>
+              <F label="ที่อยู่" className="sm:col-span-2"><textarea value={c.address} onChange={(e) => setCust({ address: e.target.value })} rows={2} className={field} /></F>
+              <F label="เลขประจำตัวผู้เสียภาษี"><input value={c.taxId} onChange={(e) => setCust({ taxId: e.target.value })} inputMode="numeric" className={field} /></F>
+              <F label="สาขา"><input value={c.branch} onChange={(e) => setCust({ branch: e.target.value })} placeholder="สำนักงานใหญ่" className={field} /></F>
+              <F label="ผู้ติดต่อ"><input value={c.contact} onChange={(e) => setCust({ contact: e.target.value })} className={field} /></F>
+              <F label="โทรศัพท์"><input value={c.phone} onChange={(e) => setCust({ phone: e.target.value })} inputMode="tel" className={field} /></F>
+              <F label="อีเมล / LINE"><input value={c.email} onChange={(e) => setCust({ email: e.target.value })} className={field} /></F>
+              <F label="รหัสลูกค้า"><input value={c.code} onChange={(e) => setCust({ code: e.target.value })} placeholder="ไม่บังคับ" className={field} /></F>
             </div>
-          ) : (
-            <ul className="divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-200">
-              {lines.map((l) => (
-                <li key={l.key} className="flex items-center gap-3 px-3.5 py-3.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold text-slate-800">{l.model}</div>
-                    <div className="truncate text-xs text-slate-500">
-                      {l.btu ? `${num(l.btu)} BTU · ` : ''}
-                      {l.label} · {baht(l.price)} / ชุด
-                    </div>
-                  </div>
-                  <div className="flex items-center rounded-lg ring-1 ring-slate-200">
-                    <button onClick={() => qty(l.key, -1)} aria-label="ลดจำนวน" className="p-2 text-slate-500 hover:text-navy-800"><Minus size={14} /></button>
-                    <span className="w-6 text-center text-sm font-bold tabular">{l.qty}</span>
-                    <button onClick={() => qty(l.key, 1)} aria-label="เพิ่มจำนวน" className="p-2 text-slate-500 hover:text-navy-800"><Plus size={14} /></button>
-                  </div>
-                  <div className="w-24 text-right text-sm font-bold text-navy-800 tabular">{baht(l.price * l.qty)}</div>
-                  <button onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label="ลบรายการ" className="p-1 text-slate-300 hover:text-rose-600">
-                    <Trash2 size={15} />
-                  </button>
-                </li>
+          </Section>
+
+          {/* pricing */}
+          <PricingSection pricing={pricing} setP={setP} />
+
+          {/* lines */}
+          <div>
+            <div className="mb-2 flex items-baseline justify-between">
+              <h3 className="font-bold text-navy-900">รายการ <span className="text-sm font-normal text-slate-400">({doc.lines.length})</span></h3>
+              <button onClick={onClose} className="flex items-center gap-1 text-sm font-semibold text-navy-700 hover:underline"><Search size={14} /> เลือกจากแคตตาล็อก</button>
+            </div>
+            {outdated > 0 && (
+              <div className="mb-2.5 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">
+                <span className="flex-1">ราคา {outdated} รายการยังไม่ตรงกับ “ตั้งราคา” ล่าสุด</span>
+                <button onClick={applyMarkup} className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700">อัปเดตราคา</button>
+              </div>
+            )}
+            {doc.lines.length === 0 && (
+              <div className="rounded-2xl border-2 border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+                ยังไม่มีรายการ — กด <Plus size={14} className="inline" /> ในหน้าแคตตาล็อก หรือเพิ่มรายการเองด้านล่าง
+              </div>
+            )}
+            <ul className="space-y-2.5">
+              {doc.lines.map((l, i) => (
+                <LineEditor key={l.key} line={l} index={i} last={i === doc.lines.length - 1} cost={lineCost(l, pricing)}
+                  onChange={(p) => setLine(l.key, p)} onRemove={() => removeLine(l.key)} onDuplicate={() => duplicateLine(l.key)} onMove={(d) => moveLine(l.key, d)} />
               ))}
             </ul>
-          )}
-
-          <div>
-            <button onClick={() => setShowAcc((v) => !v)} className="flex items-center gap-1.5 text-sm font-semibold text-navy-700 hover:text-navy-900">
-              <Wrench size={15} /> {showAcc ? 'ซ่อนอุปกรณ์เสริม' : '+ เพิ่มอุปกรณ์เสริม'}
-            </button>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <button onClick={addCustom} className="flex items-center gap-1.5 rounded-xl border border-dashed border-navy-200 px-3 py-2 text-sm font-semibold text-navy-700 hover:bg-navy-50">
+                <PenLine size={15} /> เพิ่มรายการเอง
+              </button>
+              <button onClick={() => setShowAcc((v) => !v)} className="flex items-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">
+                <Wrench size={15} /> อุปกรณ์เสริม <ChevronDown size={14} className={showAcc ? 'rotate-180' : ''} />
+              </button>
+            </div>
             {showAcc && (
               <div className="mt-2 divide-y divide-slate-100 rounded-xl bg-slate-50 ring-1 ring-slate-200">
-                {accessories.map((a, i) => (
+                {accessories().map((a, i) => (
                   <div key={i} className="flex items-center gap-3 px-3 py-2">
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium text-slate-800">{a.group}</div>
                       <div className="truncate text-xs text-slate-500">{a.item}</div>
                     </div>
                     <span className="text-sm font-semibold text-navy-800 tabular">{baht(a.pricePerSet)}</span>
-                    <button onClick={() => addAcc(i)} aria-label={`เพิ่ม ${a.group}`} className="rounded-lg bg-white p-1.5 text-navy-700 ring-1 ring-slate-200 hover:bg-navy-800 hover:text-white">
-                      <Plus size={14} />
-                    </button>
+                    <button onClick={() => addAcc(i)} aria-label={`เพิ่ม ${a.group}`} className="rounded-lg bg-white p-1.5 text-navy-700 ring-1 ring-slate-200 hover:bg-navy-800 hover:text-white"><Plus size={14} /></button>
                   </div>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="space-y-2 rounded-2xl bg-slate-50 p-4 text-sm tabular">
-            <div className="flex justify-between"><span className="text-slate-500">รวม</span><span>{baht(t.subtotal)}</span></div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500">ส่วนลด</span>
-              <span className="flex items-center gap-2">
-                <input
-                  type="number" min={0} max={100} value={discount} aria-label="ส่วนลดเปอร์เซ็นต์"
-                  onChange={(e) => setDiscount(Math.min(100, Math.max(0, Number(e.target.value))))}
-                  className="w-16 rounded-md border border-slate-300 bg-white px-2 py-0.5 text-right"
-                />
-                <span className="text-slate-500">%</span>
-                <span className="w-24 text-right text-rose-700">−{baht(t.disc)}</span>
-              </span>
+          {/* discount + VAT + totals */}
+          <div className="space-y-3 rounded-2xl bg-slate-50 p-4 text-sm">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <label className="flex items-center gap-2 font-semibold text-slate-600">
+                ส่วนลด
+                <select value={discountChoice}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setCustomDiscount(v === 'custom')
+                    if (v === 'none') patch({ discount: 0 })
+                    else if (v !== 'custom') patch({ discount: Number(v), discountType: 'percent' })
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-semibold text-slate-800 outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100">
+                  <option value="none">ไม่มีส่วนลด</option>
+                  {CHAINED_3.map((c) => <option key={c.pct} value={String(c.pct)}>{c.label}{c.pct !== 3 ? ` (= ${c.pct}%)` : ''}</option>)}
+                  <option value="custom">กำหนดเอง…</option>
+                </select>
+              </label>
+              {discountChoice === 'custom' && (
+                <div className="flex items-center gap-1.5">
+                  <input type="number" min={0} step="any" value={doc.discount || ''} placeholder="0" autoFocus aria-label="ส่วนลดกำหนดเอง"
+                    onChange={(e) => patch({ discount: Math.max(0, Number(e.target.value)) })}
+                    className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right tabular outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100" />
+                  <div className="flex rounded-lg bg-white p-0.5 ring-1 ring-slate-200">
+                    {([['percent', '%'], ['baht', 'บาท']] as const).map(([v, label]) => (
+                      <button key={v} onClick={() => patch({ discountType: v })}
+                        className={`rounded-md px-3 py-1 text-xs font-semibold ${doc.discountType === v ? 'bg-navy-800 text-white' : 'text-slate-500 hover:text-slate-800'}`}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <label className="ml-auto flex cursor-pointer items-center gap-2 font-semibold text-slate-600">
+                <input type="checkbox" checked={doc.withholding} onChange={(e) => patch({ withholding: e.target.checked })} className="h-4 w-4 accent-navy-800" />
+                หัก ณ ที่จ่าย 3%
+              </label>
             </div>
-            <div className="flex justify-between border-t border-slate-200 pt-2.5 text-lg font-bold text-navy-900"><span>ยอดสุทธิ</span><span>{baht(t.total)}</span></div>
-            <div className="flex justify-between text-xs text-slate-500"><span>รวมภาษีมูลค่าเพิ่ม 7% แล้ว</span><span>{baht(t.vat)}</span></div>
+            <div className="space-y-1.5 border-t border-slate-200 pt-3 tabular">
+              <Row k="รวมเป็นเงิน" v={money(t.sum)} />
+              {t.discount > 0 && <Row k="ส่วนลด" v={`−${money(t.discount)}`} tone="text-rose-700" />}
+              {t.discount > 0 && <Row k="ราคาหลังหักส่วนลด" v={money(t.afterDiscount)} />}
+              <Row k="ภาษีมูลค่าเพิ่ม 7%" v={money(t.vat)} />
+              <div className="flex justify-between border-t border-slate-200 pt-2 text-lg font-bold text-navy-900"><span>รวมทั้งสิ้น</span><span>{money(t.grand)}</span></div>
+              {t.wht > 0 && <Row k="หัก ณ ที่จ่าย 3%" v={`−${money(t.wht)}`} tone="text-rose-700" />}
+              {t.wht > 0 && <div className="flex justify-between font-bold text-navy-900"><span>ยอดชำระ</span><span>{money(t.payable)}</span></div>}
+              <div className="text-right text-xs text-slate-500">({bahtText(t.grand)})</div>
+            </div>
+            {doc.lines.length > 0 && (
+              <div className={`rounded-xl px-3.5 py-3 text-white ${pf.profit < 0 ? 'bg-rose-700' : 'bg-navy-900'}`}>
+                <div className="flex items-baseline justify-between text-[11px] text-navy-200">
+                  <span className="font-semibold uppercase tracking-wider">กำไรของคุณ</span>
+                  <span>เห็นเฉพาะคุณ · ไม่พิมพ์ลงเอกสาร</span>
+                </div>
+                <div className="mt-1.5 grid grid-cols-3 gap-2 tabular">
+                  <div><div className="text-[11px] text-navy-200">ทุน (ก่อน VAT)</div><div className="font-semibold">{money(pf.cost)}</div></div>
+                  <div><div className="text-[11px] text-navy-200">กำไร</div><div className="text-lg font-bold leading-tight">{money(pf.profit)}</div>
+                    <div className="text-[11px] text-navy-200">{pf.pct}% จากทุน</div></div>
+                  <div><div className="text-[11px] text-navy-200">VAT ต้องส่งสรรพากร</div><div className="font-semibold">{money(pf.vatToPay)}</div>
+                    <div className="text-[11px] text-navy-200">ภาษีขาย − ภาษีซื้อ</div></div>
+                </div>
+                {pf.missingCost && <div className="mt-2 text-[11px] text-amber-200">* มีรายการที่พิมพ์เองยังไม่ได้ใส่ทุน กำไรจริงจะน้อยกว่านี้</div>}
+              </div>
+            )}
           </div>
 
-          <details className="rounded-2xl ring-1 ring-slate-200">
-            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">ข้อมูลร้านบนใบเสนอราคา <span className="font-normal text-slate-400">(บันทึกในบัญชีของคุณ)</span></summary>
-            <div className="space-y-3 px-4 pb-4">
-              <label className="block text-xs font-semibold text-slate-500">ชื่อร้าน / บริษัท
-                <input value={shop.name} onChange={(e) => setShop({ ...shop, name: e.target.value })} onBlur={persistShop} placeholder="ชื่อร้านของคุณ" className={field} />
+          {/* terms */}
+          <Section icon={<FilePlus2 size={16} />} title="วันที่ / เงื่อนไข / หมายเหตุ"
+            subtitle={doc.kind === 'quotation' ? `ยืนราคา ${doc.validDays} วัน` : doc.kind === 'invoice' ? (doc.validDays ? `เครดิต ${doc.validDays} วัน` : 'ครบกำหนดวันเดียวกัน') : `ชำระโดย ${doc.paidBy || '—'}`}>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <F label="วันที่"><input type="date" value={doc.date} onChange={(e) => patch({ date: e.target.value })} className={field} /></F>
+              {kind.days ? (
+                <F label={kind.days}><input type="number" min={doc.kind === 'invoice' ? 0 : 1} value={doc.validDays}
+                  onChange={(e) => patch({ validDays: Math.max(doc.kind === 'invoice' ? 0 : 1, Number(e.target.value)) })} className={field} /></F>
+              ) : (
+                <F label="ชำระโดย">
+                  <input list="paid-by" value={doc.paidBy} onChange={(e) => patch({ paidBy: e.target.value })} className={field} />
+                  <datalist id="paid-by">{PAID_BY.map((x) => <option key={x} value={x} />)}</datalist>
+                </F>
+              )}
+              <F label={kind.seller}><input value={doc.seller} onChange={(e) => patch({ seller: e.target.value })} placeholder="ชื่อพนักงานขาย" className={field} /></F>
+              <F label="อ้างอิงเอกสาร"><input value={doc.refNo} onChange={(e) => patch({ refNo: e.target.value })} placeholder="เช่น เลขใบเสนอราคา / PO" className={field} /></F>
+              <label className="flex cursor-pointer items-center gap-2 self-end pb-2 text-sm font-semibold text-slate-700 sm:col-span-2">
+                <input type="checkbox" checked={doc.copies} onChange={(e) => patch({ copies: e.target.checked })} className="h-4 w-4 accent-navy-800" />
+                พิมพ์ต้นฉบับ + สำเนา (2 หน้า)
               </label>
-              <label className="block text-xs font-semibold text-slate-500">ที่อยู่ · โทร · เลขผู้เสียภาษี
-                <textarea value={shop.info} onChange={(e) => setShop({ ...shop, info: e.target.value })} onBlur={persistShop} rows={2} className={field} />
-              </label>
-              <div className="flex gap-3">
-                <label className="block flex-1 text-xs font-semibold text-slate-500">เลขที่
-                  <input value={quoteNo} onChange={(e) => setQuoteNo(e.target.value)} className={field} />
+              <F label={doc.kind === 'quotation' ? 'หมายเหตุทั่วไป (ของร้านคุณ — ค่าติดตั้ง การชำระเงิน ระยะเวลา)' : 'หมายเหตุ'} className="sm:col-span-3">
+                <textarea value={doc.notes} onChange={(e) => patch({ notes: e.target.value })} rows={doc.kind === 'quotation' ? 7 : 3} className={field} />
+              </F>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold sm:col-span-3">
+                <button onClick={() => { const next = { ...company, defaultNotes: doc.notes }; setCompany(next); persistCompany(next) }} className="text-navy-700 hover:underline">
+                  ตั้งเป็นหมายเหตุเริ่มต้นของใบใหม่
+                </button>
+                <button onClick={() => patch({ notes: company.defaultNotes })} className="text-slate-500 hover:underline">ใช้หมายเหตุเริ่มต้น</button>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3 sm:col-span-3">
+                <label className="flex cursor-pointer items-start gap-2 text-sm font-semibold text-slate-700">
+                  <input type="checkbox" checked={doc.productNotes !== false} onChange={(e) => patch({ productNotes: e.target.checked })} className="mt-0.5 h-4 w-4 accent-navy-800" />
+                  <span>แสดงเงื่อนไขตามรุ่นสินค้า <span className="font-normal text-slate-500">— การรับประกันและสิ่งที่ไม่รวมในราคา จากแฟ้มราคา STAR-AIRE ใส่ให้อัตโนมัติตามรายการ</span></span>
                 </label>
-                <label className="block w-32 text-xs font-semibold text-slate-500">อายุใบเสนอ (วัน)
-                  <input type="number" min={1} value={validDays} onChange={(e) => setValidDays(Math.max(1, Number(e.target.value)))} className={field} />
-                </label>
+                {doc.productNotes !== false && (
+                  <ProductNotesList lines={doc.lines} className="mt-2 pl-6 text-xs text-slate-600" empty="เพิ่มแอร์จากแคตตาล็อกแล้วเงื่อนไขจะขึ้นที่นี่" />
+                )}
               </div>
             </div>
-          </details>
+          </Section>
+
+          {/* company */}
+          <Section id="sec-company" icon={<Building2 size={16} />} title="ข้อมูลบริษัทผู้ออกเอกสาร" subtitle={company.name || 'ยังไม่ได้ตั้งค่า — กรอกครั้งเดียว ใช้ทุกใบ'}>
+            <div className="grid gap-3 sm:grid-cols-2" onBlur={() => persistCompany()}>
+              <div className="flex items-center gap-3 sm:col-span-2">
+                <label className="flex h-20 w-36 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400 hover:border-navy-300">
+                  {company.logo ? <img src={company.logo} alt="โลโก้" className="max-h-full max-w-full object-contain" /> : <span className="flex flex-col items-center text-xs"><ImagePlus size={20} />อัปโหลดโลโก้</span>}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onLogo(e.target.files?.[0])} />
+                </label>
+                {company.logo && (
+                  <button onClick={() => { const next = { ...company, logo: '' }; setCompany(next); persistCompany(next) }} className="text-xs font-semibold text-rose-600 hover:underline">ลบโลโก้</button>
+                )}
+              </div>
+              <F label="ชื่อบริษัท / ร้าน" className="sm:col-span-2"><input value={company.name} onChange={(e) => setCompany({ ...company, name: e.target.value })} placeholder="บริษัท ตัวอย่าง จำกัด" className={field} /></F>
+              <F label="ที่อยู่" className="sm:col-span-2"><textarea value={company.address} onChange={(e) => setCompany({ ...company, address: e.target.value })} rows={2} className={field} /></F>
+              <F label="เลขประจำตัวผู้เสียภาษี"><input value={company.taxId} onChange={(e) => setCompany({ ...company, taxId: e.target.value })} inputMode="numeric" className={field} /></F>
+              <F label="สาขา"><input value={company.branch} onChange={(e) => setCompany({ ...company, branch: e.target.value })} className={field} /></F>
+              <F label="โทรศัพท์"><input value={company.phone} onChange={(e) => setCompany({ ...company, phone: e.target.value })} className={field} /></F>
+              <F label="อีเมล"><input value={company.email} onChange={(e) => setCompany({ ...company, email: e.target.value })} className={field} /></F>
+              <F label="เว็บไซต์ / LINE" className="sm:col-span-2"><input value={company.website} onChange={(e) => setCompany({ ...company, website: e.target.value })} className={field} /></F>
+              <F label="ช่องทางชำระเงิน / บัญชีธนาคาร (พิมพ์บนใบเสนอราคาและใบวางบิล)" className="sm:col-span-2">
+                <textarea value={company.payment} onChange={(e) => setCompany({ ...company, payment: e.target.value })} rows={3}
+                  placeholder={'โปรดโอนเงินเข้าบัญชี ชื่อบัญชี (ชื่อบริษัท)\nธนาคาร ... สาขา ... เลขที่บัญชี ...'} className={field} />
+              </F>
+            </div>
+          </Section>
         </div>
 
-        <div className="flex gap-2 border-t border-slate-200 px-6 py-4 sm:px-7">
-          <button onClick={newQuote} title="ใบเสนอราคาใหม่" className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">
+        <div className="flex items-baseline justify-between border-t border-slate-200 px-4 pt-2.5 text-sm sm:px-6">
+          <span className="text-slate-500">{doc.lines.length} รายการ · รวมทั้งสิ้น (รวม VAT)</span>
+          <span className="text-lg font-bold text-navy-900 tabular">{money(t.grand)}</span>
+        </div>
+        <div className="flex gap-2 px-4 pb-3 pt-2 sm:px-6">
+          <button onClick={newQuote} title={`${kind.th}ใหม่`} className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">
             <FilePlus2 size={15} /> <span className="hidden sm:inline">ใบใหม่</span>
           </button>
-          <button onClick={save} disabled={!lines.length || status === 'saving'} className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-navy-800 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40">
+          <button onClick={save} disabled={!doc.lines.length || status === 'saving'} className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-navy-800 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40">
             {status === 'saving' ? <Loader2 size={15} className="animate-spin" /> : status === 'saved' ? <Check size={15} className="text-emerald-600" /> : <Save size={15} />}
             {status === 'saved' ? 'บันทึกแล้ว' : 'บันทึก'}
           </button>
-          <button onClick={shareLine} disabled={!lines.length} className="flex items-center gap-1.5 rounded-xl px-4 py-3 text-sm font-semibold text-navy-800 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40">
-            <Share2 size={15} /> <span className="hidden sm:inline">แชร์</span> LINE
+          <button onClick={shareLine} disabled={!doc.lines.length} className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-navy-800 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40">
+            <Share2 size={15} /> LINE
           </button>
-          <button onClick={() => window.print()} disabled={!lines.length} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy-800 px-4 py-3 text-sm font-semibold text-white hover:bg-navy-900 disabled:opacity-40">
-            <Printer size={16} /> พิมพ์ / บันทึก PDF
+          <button onClick={() => window.print()} disabled={!doc.lines.length} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy-800 px-4 py-3 text-sm font-semibold text-white hover:bg-navy-900 disabled:opacity-40">
+            <Printer size={16} /> พิมพ์ / PDF
           </button>
         </div>
       </section>
 
-      {/* A4 preview (also what gets printed) */}
-      <section className="hidden flex-1 flex-col gap-2.5 overflow-y-auto p-8 lg:flex print:flex print:p-0">
+      {/* ── A4 preview (also what gets printed) ── */}
+      <section className={`min-h-0 flex-1 flex-col gap-2.5 overflow-auto p-4 lg:flex lg:p-6 print:flex print:p-0 ${tab === 'preview' ? 'flex' : 'hidden'}`}>
         <div className="no-print text-xs font-semibold tracking-[0.15em] text-slate-500">ตัวอย่างเมื่อพิมพ์ (A4)</div>
-        <QuotePaper lines={lines} customer={customer} discount={discount} shop={shop} quoteNo={quoteNo} validDays={validDays} />
+        <div className="print-area flex flex-col gap-6 print:block">
+          {(doc.copies ? ['ต้นฉบับ', 'สำเนา'] : ['']).map((copy) => <QuotePaper key={copy} doc={doc} company={company} copy={copy} />)}
+        </div>
       </section>
     </div>
   )
 }
 
-function QuotePaper({ lines, customer, discount, shop, quoteNo, validDays }: {
-  lines: QuoteLine[]; customer: string; discount: number; shop: { name: string; info: string }; quoteNo: string; validDays: number
-}) {
-  const t = quoteTotals(lines, discount)
+/* ───────────────────────── editor pieces ───────────────────────── */
+
+function F({ label, className = '', children }: { label: string; className?: string; children: ReactNode }) {
   return (
-    <div className="print-area mx-auto flex min-h-[1000px] w-full max-w-[820px] flex-col gap-5 bg-white p-12 text-[13px] text-slate-800 shadow-xl shadow-navy-900/10 print:min-h-0 print:max-w-none print:p-0 print:shadow-none">
-      <div className="flex items-start justify-between gap-6">
-        <div className="flex items-center gap-3">
-          <svg viewBox="0 0 32 32" className="h-10 w-10 shrink-0" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0c2244" /><path d="M16 5l3.1 6.9 7.4.7-5.6 5 1.7 7.4L16 21.2 9.4 25l1.7-7.4-5.6-5 7.4-.7z" fill="#e5283a" /></svg>
-          <div>
-            <div className="text-base font-bold text-navy-900">{shop.name || '[ชื่อร้าน / บริษัทของคุณ]'}</div>
-            <div className="whitespace-pre-line text-slate-500">{shop.info || '[ที่อยู่ · โทร · เลขผู้เสียภาษี]'}</div>
-          </div>
+    <label className={`block text-xs font-semibold text-slate-500 ${className}`}>
+      <span className="mb-1 block">{label}</span>
+      {children}
+    </label>
+  )
+}
+
+function Row({ k, v, tone = '', muted }: { k: string; v: string; tone?: string; muted?: boolean }) {
+  return (
+    <div className={`flex justify-between ${muted ? 'text-xs text-slate-500' : ''}`}>
+      <span className={muted ? '' : 'text-slate-500'}>{k}</span>
+      <span className={tone}>{v}</span>
+    </div>
+  )
+}
+
+function Section({ id, icon, title, subtitle, defaultOpen, children }: { id?: string; icon: ReactNode; title: string; subtitle?: string; defaultOpen?: boolean; children: ReactNode }) {
+  return (
+    <details id={id} open={defaultOpen} className="group scroll-mt-4 rounded-2xl ring-1 ring-slate-200">
+      <summary className="flex cursor-pointer list-none items-center gap-2.5 px-4 py-3">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-navy-50 text-navy-700">{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold text-navy-900">{title}</span>
+          {subtitle && <span className="block truncate text-xs text-slate-500">{subtitle}</span>}
+        </span>
+        <ChevronDown size={16} className="text-slate-400 transition group-open:rotate-180" />
+      </summary>
+      <div className="px-4 pb-4">{children}</div>
+    </details>
+  )
+}
+
+function LineEditor({ line: l, index, last, cost, onChange, onRemove, onDuplicate, onMove }: {
+  line: QuoteLine; index: number; last: boolean; cost: number
+  onChange: (p: Partial<QuoteLine>) => void; onRemove: () => void; onDuplicate: () => void; onMove: (d: -1 | 1) => void
+}) {
+  const icon = 'rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30'
+  const small = 'w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right text-sm tabular outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100'
+  return (
+    <li className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+      <div className="flex items-start gap-2">
+        <span className="mt-2 w-5 shrink-0 text-center text-xs font-bold text-slate-400">{index + 1}</span>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <input value={l.title} onChange={(e) => onChange({ title: e.target.value })} placeholder="ชื่อรายการ เช่น ค่าติดตั้ง, แอร์ติดผนัง 12,000 BTU"
+            className="w-full rounded-lg border border-transparent px-2 py-1 text-sm font-semibold text-slate-800 outline-none hover:border-slate-200 focus:border-navy-500 focus:ring-2 focus:ring-navy-100" />
+          <textarea value={l.desc} onChange={(e) => onChange({ desc: e.target.value })} placeholder="รายละเอียด (ไม่บังคับ) — ขึ้นบรรทัดใหม่ได้" rows={Math.max(1, Math.min(5, l.desc.split('\n').length))}
+            className="w-full resize-y rounded-lg border border-transparent px-2 py-1 text-xs text-slate-600 outline-none hover:border-slate-200 focus:border-navy-500 focus:ring-2 focus:ring-navy-100" />
         </div>
-        <div className="text-right">
-          <div className="text-2xl font-bold text-navy-900">ใบเสนอราคา</div>
-          <div className="text-slate-500">เลขที่ {quoteNo} · {today()}</div>
+        <div className="flex shrink-0 flex-col">
+          <button onClick={() => onMove(-1)} disabled={index === 0} aria-label="เลื่อนขึ้น" className={icon}><ArrowUp size={13} /></button>
+          <button onClick={() => onMove(1)} disabled={last} aria-label="เลื่อนลง" className={icon}><ArrowDown size={13} /></button>
         </div>
       </div>
-      <div className="rounded-lg bg-slate-50 px-4 py-3"><span className="text-slate-500">เรียน </span><b>{customer || '—'}</b></div>
-      <table className="w-full border-collapse tabular">
+      <div className="mt-2 grid grid-cols-[1fr_0.8fr_1.3fr_1.1fr] items-end gap-2 pl-7 text-[11px] font-semibold text-slate-500">
+        <label>จำนวน<input type="number" min={0} step="any" value={l.qty} onChange={(e) => onChange({ qty: Math.max(0, Number(e.target.value)) })} className={small} /></label>
+        <label>หน่วย<input value={l.unit} onChange={(e) => onChange({ unit: e.target.value })} className={`${small} text-left`} /></label>
+        <label>ราคา/หน่วย (ก่อน VAT)<input type="number" min={0} step="any" value={l.price} onChange={(e) => onChange({ price: Math.max(0, Number(e.target.value)) })} className={small} />
+        </label>
+        <label>ส่วนลด (บาท)<input type="number" min={0} step="any" value={l.discount || ''} placeholder="0" onChange={(e) => onChange({ discount: Math.max(0, Number(e.target.value)) })} className={small} /></label>
+      </div>
+      <div className="mt-2 flex items-center gap-1 pl-7">
+        {l.list != null ? (
+          <span className={`text-[11px] ${l.price < cost ? 'font-semibold text-rose-600' : 'text-slate-400'}`}>
+            ทุน {money(cost)} · {l.price < cost ? 'ต่ำกว่าทุน' : `กำไร ${money(l.price - cost)}`}/หน่วย
+          </span>
+        ) : (
+          <label className="flex items-center gap-1.5 text-[11px] text-slate-400">ทุน/หน่วย
+            <input type="number" min={0} step="any" value={l.cost || ''} placeholder="ไม่บังคับ" onChange={(e) => onChange({ cost: Math.max(0, Number(e.target.value)) })}
+              className="w-24 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-right text-xs tabular outline-none focus:border-navy-500" />
+          </label>
+        )}
+        <span className="ml-auto mr-1 text-sm font-bold text-navy-800 tabular">{money(lineNet(l))}</span>
+        <button onClick={onDuplicate} title="ทำซ้ำรายการนี้" aria-label="ทำซ้ำ" className={icon}><Copy size={14} /></button>
+        <button onClick={onRemove} title="ลบรายการ" aria-label="ลบรายการ" className="rounded-md p-1.5 text-slate-300 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={14} /></button>
+      </div>
+    </li>
+  )
+}
+
+function PricingSection({ pricing: p, setP }: { pricing: Pricing; setP: (p: Partial<Pricing>) => void }) {
+  const ex = 38900
+  const sell = sellPrice(ex, p)
+  const numIn = (value: number, on: (n: number) => void, label: string, w = 'w-20') => (
+    <input type="number" min={0} step="any" value={value || ''} placeholder="0" aria-label={label} onChange={(e) => on(Math.max(0, Number(e.target.value)))}
+      className={`${w} rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right text-sm tabular outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100`} />
+  )
+  const modes = [
+    { v: 'incl', t: 'ลูกค้าจ่ายเท่าราคาแฟ้ม', d: 'ราคาแฟ้มรวม VAT แล้ว — 38,900 = ลูกค้าจ่าย 38,900' },
+    { v: 'plus', t: 'ราคาแฟ้ม + VAT 7%', d: '38,900 + VAT = ลูกค้าจ่าย 41,623' },
+  ] as const
+  return (
+    <Section icon={<Wrench size={16} />} title="ตั้งราคา / ทุน"
+      subtitle={`${p.mode === 'incl' ? 'ราคาแฟ้มรวม VAT' : 'ราคาแฟ้ม + VAT'} · ทุน dealer −${p.dealer}%${p.ship ? ` · ค่าส่ง ${money(p.ship)}/เครื่อง` : ''}${p.markup ? ` · กำไรเพิ่ม ${p.markup}%` : ''}`}>
+      <div className="space-y-3 text-sm">
+        <div className="grid gap-2 sm:grid-cols-2">
+          {modes.map((m) => (
+            <button key={m.v} onClick={() => setP({ mode: m.v })}
+              className={`rounded-xl px-3 py-2.5 text-left ring-1 ${p.mode === m.v ? 'bg-navy-50 ring-2 ring-navy-700' : 'ring-slate-200 hover:bg-slate-50'}`}>
+              <div className="font-semibold text-slate-800">{m.t}</div>
+              <div className="text-xs text-slate-500">{m.d}</div>
+            </button>
+          ))}
+        </div>
+        <div className="grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
+          <label className="flex items-center justify-between gap-2 text-slate-600">ส่วนลด dealer จากราคาแฟ้ม<span className="flex items-center gap-1">{numIn(p.dealer, (n) => setP({ dealer: Math.min(n, 99) }), 'ส่วนลด dealer')}%</span></label>
+          <label className="flex items-center justify-between gap-2 text-slate-600">กำไรเพิ่ม<span className="flex items-center gap-1">{numIn(p.markup, (n) => setP({ markup: n }), 'กำไรเพิ่ม')}%</span></label>
+          <label className="flex items-center justify-between gap-2 text-slate-600">ค่าขนส่งต่อเครื่อง<span className="flex items-center gap-1">{numIn(p.ship, (n) => setP({ ship: n }), 'ค่าขนส่งต่อเครื่อง', 'w-24')}บาท</span></label>
+          <label className="flex cursor-pointer items-center gap-2 text-slate-600">
+            <input type="checkbox" checked={p.shipVat} onChange={(e) => setP({ shipVat: e.target.checked })} className="h-4 w-4 accent-navy-800" />
+            ขนส่งออกใบกำกับภาษีให้
+          </label>
+        </div>
+        <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600 tabular">
+          ตัวอย่าง ราคาแฟ้ม {money(ex)} → ราคาขายก่อน VAT <b className="text-slate-800">{money(sell)}</b> · ลูกค้าจ่าย <b className="text-slate-800">{money(Math.round(sell * 107) / 100)}</b>
+          <br />ทุนจริง {money(unitCostOf(ex, p))} (dealer {money(ex * (1 - p.dealer / 100))} รวม VAT{p.ship ? ` + ค่าส่ง ${money(shipCost(p))}` : ''}) · กำไร <b className="text-slate-800">{money(sell - unitCostOf(ex, p))}</b>/เครื่อง
+        </div>
+        <p className="text-[11px] text-slate-400">ค่าขนส่งบวกเข้าราคาแอร์ให้ลูกค้า (ไม่แยกบรรทัด) และไม่คิดกับอุปกรณ์เสริม · ตั้งค่านี้เก็บในเครื่องนี้ · ใช้กับรายการที่เพิ่มใหม่ ส่วนรายการเดิมกด “อัปเดตราคา”</p>
+      </div>
+    </Section>
+  )
+}
+
+function SavedList({ saved, currentId, onOpen, onCopy, onDelete }: {
+  saved: SavedQuote[]; currentId: string | null; onOpen: (q: SavedQuote) => void; onCopy: (q: SavedQuote) => void; onDelete: (q: SavedQuote) => void
+}) {
+  const [q, setQ] = useState('')
+  const shown = useMemo(() => saved.filter((s) => `${s.quote_no} ${s.customer}`.toLowerCase().includes(q.toLowerCase())), [saved, q])
+  return (
+    <div className="rounded-xl bg-slate-50 ring-1 ring-slate-200">
+      <div className="border-b border-slate-200 p-2">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาเลขที่หรือชื่อลูกค้า" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-navy-500" />
+      </div>
+      <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+        {shown.length === 0 && <div className="p-4 text-center text-sm text-slate-500">ไม่มีเอกสารที่บันทึกไว้</div>}
+        {shown.map((s) => (
+          <div key={s.id} className={`flex items-center gap-2 px-3 py-2.5 ${s.id === currentId ? 'bg-amber-50' : ''}`}>
+            <button onClick={() => onOpen(s)} className="min-w-0 flex-1 text-left">
+              <div className="truncate text-sm font-semibold text-slate-800">
+                <span className="mr-1.5 rounded bg-navy-50 px-1.5 py-0.5 text-[11px] text-navy-700">{DOC_KINDS[s.doc.kind].short}</span>
+                {s.quote_no} · {s.customer || 'ไม่ระบุลูกค้า'}
+              </div>
+              <div className="text-xs text-slate-500">
+                {new Date(s.updated_at).toLocaleDateString('th-TH', { dateStyle: 'medium' })} · {s.doc.lines.length} รายการ · {baht(s.total)}
+              </div>
+            </button>
+            <button onClick={() => onCopy(s)} title="คัดลอกเป็นใบใหม่" aria-label={`คัดลอก ${s.quote_no}`} className="p-1 text-slate-400 hover:text-navy-700"><Copy size={15} /></button>
+            <button onClick={() => onDelete(s)} aria-label={`ลบ ${s.quote_no}`} className="p-1 text-slate-300 hover:text-rose-600"><Trash2 size={15} /></button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/* ───────────────────────── printed document ───────────────────────── */
+
+const exact = { printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' } as const
+
+/** A4 document in the FlowAccount layout: quotation, billing note/invoice or receipt. */
+function QuotePaper({ doc, company, copy }: { doc: QuoteDoc; company: Company; copy: string }) {
+  const t = totals(doc)
+  const c = doc.customer
+  const kind = DOC_KINDS[doc.kind]
+  const anyLineDiscount = doc.lines.some((l) => l.discount > 0)
+  const info = (label: string, value: string) =>
+    value ? (
+      <div className="flex gap-3">
+        <span className="w-24 shrink-0 text-navy-700">{label}</span>
+        <span className="min-w-0 flex-1">{value}</span>
+      </div>
+    ) : null
+  const sumRow = (label: string, value: number, bold = false) => (
+    <div className={`flex justify-end gap-4 ${bold ? 'font-bold text-slate-900' : ''}`}>
+      <span className="text-navy-700">{label}</span>
+      <span className="w-32 text-right">{money(value)} บาท</span>
+    </div>
+  )
+  const showPayment = doc.kind !== 'receipt' && company.payment.trim()
+
+  return (
+    <div className="relative mx-auto flex min-h-[1123px] w-[794px] shrink-0 flex-col overflow-hidden bg-white px-12 py-10 text-[12px] leading-relaxed text-slate-800 shadow-xl shadow-navy-900/10 print:min-h-[264mm] print:w-full print:break-after-page print:p-0 print:shadow-none">
+      {/* corner mark */}
+      <div className="absolute right-6 top-0 h-16 w-16 bg-navy-800 [clip-path:polygon(0_0,100%_0,100%_100%)] print:right-0" style={exact} />
+
+      {/* title row */}
+      <div className="flex items-start justify-between gap-6 pr-14">
+        <div className="min-h-12">{company.logo && <img src={company.logo} alt="" className="max-h-20 max-w-[160px] object-contain" />}</div>
+        <div className="text-center">
+          <div className="text-[24px] font-bold leading-tight text-navy-800">{kind.th}</div>
+          <div className="text-[11px] text-slate-500">{copy || kind.en}</div>
+        </div>
+      </div>
+
+      {/* seller + document info */}
+      <div className="mt-4 grid grid-cols-[1.35fr_1fr] gap-8">
+        <div className="min-w-0">
+          <div className="font-semibold text-slate-900">
+            {company.name || '[ชื่อบริษัทของคุณ — ตั้งค่าในหัวข้อ “ข้อมูลบริษัท”]'}
+            {company.branch ? <span className="font-normal"> ({company.branch})</span> : null}
+          </div>
+          {company.address && <div className="whitespace-pre-line">{company.address}</div>}
+          {company.taxId && <div>เลขประจำตัวผู้เสียภาษี {company.taxId}</div>}
+          {company.phone && <div>โทร. {company.phone}</div>}
+          {(company.email || company.website) && <div>{[company.email, company.website].filter(Boolean).join(' · ')}</div>}
+        </div>
+        <div className="self-start space-y-0.5 border-y border-slate-300 py-2">
+          {info('เลขที่', doc.no)}
+          {info('วันที่', thaiDate(doc.date))}
+          {kind.due && info(kind.due, thaiDate(addDays(doc.date, doc.validDays)))}
+          {info('อ้างอิง', doc.refNo)}
+          {info(kind.seller, doc.seller)}
+        </div>
+      </div>
+
+      {/* customer */}
+      <div className="mt-4 max-w-[60%]">
+        <div className="text-navy-700">ลูกค้า</div>
+        <div className="font-semibold text-slate-900">{c.name || '—'}{c.branch ? <span className="font-normal"> ({c.branch})</span> : null}</div>
+        {c.address && <div className="whitespace-pre-line">{c.address}</div>}
+        {c.taxId && <div>เลขประจำตัวผู้เสียภาษี {c.taxId}</div>}
+        {(c.contact || c.phone || c.email) && <div>{[c.contact && `ผู้ติดต่อ ${c.contact}`, c.phone && `โทร. ${c.phone}`, c.email].filter(Boolean).join(' · ')}</div>}
+      </div>
+
+      {/* items */}
+      <table className="mt-5 w-full border-collapse tabular">
         <thead>
-          <tr className="border-b-2 border-navy-900 text-left text-navy-900">
-            <th className="w-8 px-1 py-2">#</th><th className="px-1 py-2">รายการ</th>
-            <th className="px-1 py-2 text-right">จำนวน</th><th className="px-1 py-2 text-right">ราคา/ชุด</th><th className="px-1 py-2 text-right">รวม</th>
+          <tr className="border-y border-slate-300 text-slate-700">
+            <th className="w-9 py-1.5 text-center font-semibold">#</th>
+            <th className="px-2 py-1.5 text-center font-semibold">รายละเอียด</th>
+            <th className="w-20 px-2 py-1.5 text-center font-semibold">จำนวน</th>
+            <th className="w-28 px-2 py-1.5 text-right font-semibold">ราคาต่อหน่วย</th>
+            {anyLineDiscount && <th className="w-20 px-2 py-1.5 text-right font-semibold">ส่วนลด</th>}
+            <th className="w-28 px-2 py-1.5 text-right font-semibold">ยอดรวม</th>
           </tr>
         </thead>
         <tbody>
-          {lines.map((l, i) => (
-            <tr key={l.key} className="border-b border-slate-200 align-top">
-              <td className="px-1 py-2.5">{i + 1}</td>
-              <td className="px-1 py-2.5">{l.desc ?? l.model}{l.desc && l.btu ? <div className="text-slate-500">{l.model}</div> : null}</td>
-              <td className="px-1 py-2.5 text-right">{l.qty}</td>
-              <td className="px-1 py-2.5 text-right">{num(l.price)}</td>
-              <td className="px-1 py-2.5 text-right">{num(l.price * l.qty)}</td>
+          {doc.lines.map((l, i) => (
+            <tr key={l.key} className="break-inside-avoid border-b border-slate-200 align-top">
+              <td className="py-2 text-center">{i + 1}</td>
+              <td className="px-2 py-2">
+                <div className="text-slate-900">{l.title || '—'}</div>
+                {l.desc && <div className="whitespace-pre-line text-[11px] text-slate-500">{l.desc}</div>}
+              </td>
+              <td className="px-2 py-2 text-center">{num(l.qty)} {l.unit}</td>
+              <td className="px-2 py-2 text-right">{money(l.price)}</td>
+              {anyLineDiscount && <td className="px-2 py-2 text-right">{l.discount ? money(l.discount) : '-'}</td>}
+              <td className="px-2 py-2 text-right">{money(anyLineDiscount ? lineNet(l) : lineGross(l))}</td>
             </tr>
           ))}
+          {doc.lines.length === 0 && (
+            <tr className="border-b border-slate-200"><td colSpan={6} className="py-8 text-center text-slate-400">ยังไม่มีรายการ</td></tr>
+          )}
         </tbody>
       </table>
-      <div className="ml-auto flex w-72 flex-col gap-1.5 tabular">
-        <div className="flex justify-between"><span>รวม</span><span>{money(t.subtotal)}</span></div>
-        {discount > 0 && <div className="flex justify-between"><span>ส่วนลด {discount}%</span><span>−{money(t.disc)}</span></div>}
-        <div className="flex justify-between border-t-2 border-navy-900 pt-1.5 text-[15px] font-bold text-navy-900"><span>ยอดสุทธิ (รวม VAT)</span><span>{money(t.total)}</span></div>
-        <div className="flex justify-between text-slate-500"><span>ภาษีมูลค่าเพิ่ม 7%</span><span>{money(t.vat)}</span></div>
+
+      {/* totals */}
+      <div className="mt-3 grid break-inside-avoid grid-cols-[1fr_auto] items-end gap-6 tabular">
+        <div className="pb-1">({bahtText(t.grand)})</div>
+        <div className="space-y-1">
+          {sumRow('รวมเป็นเงิน', t.sum)}
+          {t.discount > 0 && sumRow('ส่วนลด', t.discount)}
+          {t.discount > 0 && sumRow('ราคาหลังหักส่วนลด', t.afterDiscount)}
+          {sumRow('ภาษีมูลค่าเพิ่ม 7%', t.vat)}
+          {sumRow('จำนวนเงินรวมทั้งสิ้น', t.grand, true)}
+        </div>
       </div>
-      <div className="mt-auto flex items-end justify-between gap-6 pt-10 text-slate-500">
-        <div>รับประกันตามเงื่อนไขของบริษัท สตาร์ (ประเทศไทย) จำกัด<br />ใบเสนอราคามีอายุ {validDays} วัน</div>
-        <div className="w-52 border-t border-slate-400 pt-1.5 text-center">ผู้เสนอราคา</div>
+      {t.wht > 0 && (
+        <div className="mt-2 ml-auto w-80 space-y-1 border-t border-slate-300 pt-2 tabular">
+          {sumRow('หักภาษี ณ ที่จ่าย 3%', t.wht)}
+          {sumRow(doc.kind === 'receipt' ? 'ยอดรับชำระ' : 'ยอดชำระ', t.payable, true)}
+        </div>
+      )}
+
+      {/* notes */}
+      <div className="mt-5 space-y-3 break-inside-avoid">
+        {doc.kind === 'receipt' && doc.paidBy && (
+          <div><span className="text-navy-700">ชำระโดย</span> {doc.paidBy}</div>
+        )}
+        {doc.notes && (
+          <div>
+            <div className="text-navy-700">หมายเหตุ</div>
+            <div className="whitespace-pre-line text-[11px] leading-relaxed">{doc.notes}</div>
+          </div>
+        )}
+        {showPayment && (
+          <div>
+            <div className="text-navy-700">ช่องทางการชำระเงิน</div>
+            <div className="whitespace-pre-line text-[11px] leading-relaxed">{company.payment}</div>
+          </div>
+        )}
+        {doc.productNotes !== false && productNotes(doc.lines).length > 0 && (
+          <div>
+            <div className="text-navy-700">เงื่อนไขตามรุ่นสินค้า <span className="text-slate-400">(ตามแฟ้มราคาผู้ผลิต)</span></div>
+            <ProductNotesList lines={doc.lines} className="text-[11px] leading-relaxed" />
+          </div>
+        )}
       </div>
+
+      {/* signatures: customer side · company side */}
+      <div className="mt-auto grid break-inside-avoid grid-cols-2 gap-10 pt-12 text-center">
+        {[
+          { org: c.name || 'ลูกค้า', role: kind.sign[0], name: c.contact },
+          { org: company.name || 'บริษัท', role: kind.sign[1], name: doc.kind === 'quotation' ? '' : doc.seller },
+        ].map((s) => (
+          <div key={s.role} className="rounded-sm border border-slate-200 px-4 pb-3 pt-2">
+            <div className="truncate text-[11px] text-navy-700">ในนาม {s.org}</div>
+            <div className="mt-10 grid grid-cols-2 gap-4">
+              <div>
+                <div className="border-b border-dotted border-slate-400 pb-0.5 text-slate-600">{s.name || ' '}</div>
+                <div className="mt-1 text-[11px]">{s.role}</div>
+              </div>
+              <div>
+                <div className="border-b border-dotted border-slate-400 pb-0.5">&nbsp;</div>
+                <div className="mt-1 text-[11px]">วันที่</div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ProductNotesList({ lines, className, empty }: { lines: QuoteLine[]; className?: string; empty?: string }) {
+  const groups = productNotes(lines)
+  if (!groups.length) return empty ? <div className={className}>{empty}</div> : null
+  const single = groups.length === 1
+  return (
+    <div className={`space-y-1 ${className ?? ''}`}>
+      {groups.map((g) => (
+        <div key={g.label}>
+          {!single && <div className="font-semibold text-slate-700">{g.lines.length ? `${lineRefs(g.lines)} (${g.label})` : g.label}</div>}
+          <ul>
+            {g.notes.map((n) => <li key={n}>- {n}</li>)}
+          </ul>
+        </div>
+      ))}
     </div>
   )
 }
