@@ -1,19 +1,52 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   ArrowDown, ArrowUp, Building2, Check, ChevronDown, Copy, FilePlus2, FolderOpen, ImagePlus, Loader2, PenLine,
-  Plus, Printer, Save, Search, Share2, Trash2, User, Wrench, X,
+  Eye, Plus, Printer, Save, Search, Share2, Trash2, User, Wrench, X,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
-import { deleteQuote, listQuotes, loadCompany, saveCompany, saveQuote, type SavedQuote } from '../db'
+import { deleteQuote, listQuotes, loadCompany, saveCompany, saveQuote, setQuoteStatus, type SavedQuote } from '../db'
 import type { Company, DocKind, QuoteDoc, QuoteLine } from '../types'
 import { baht, catalog, num, useLocalState } from '../lib'
 import {
-  CHAINED_3, DOC_KINDS, PAID_BY, addDays, bahtText, defaultPricing, emptyCompany, lineCost, lineRefs, lineSellPrice, pricingFor, profitOf, sellPrice, shipCost, unitCost as unitCostOf, type Pricing, productNotes, lineGross, lineNet, money, newDoc, nextQuoteNo, normalizeDoc,
+  CHAINED_3, DOC_KINDS, STATUS, copyOf, shownStatus, PAID_BY, addDays, bahtText, defaultPricing, emptyCompany, exVat, lineCost, lineDiscount, lineRefs, lineSellPrice, pricingFor, profitOf, sellPrice, unitCost as unitCostOf, type Pricing, productNotes, lineGross, lineNet, money, newDoc, nextQuoteNo, normalizeDoc,
   thaiDate, totals, uid,
 } from '../quote'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const accessories = (): { group: string; item: string; pricePerSet: number }[] => (catalog.accessories as any)?.options ?? []
+
+/** Crop the blank margin around a signature so it sits right on the signing line. */
+function trimImage(src: string): Promise<string> {
+  return new Promise((resolve) => {
+    if (!src) return resolve('')
+    const img = new Image()
+    img.onload = () => {
+      const c = document.createElement('canvas')
+      c.width = img.naturalWidth
+      c.height = img.naturalHeight
+      const ctx = c.getContext('2d')!
+      ctx.drawImage(img, 0, 0)
+      const { data, width, height } = ctx.getImageData(0, 0, c.width, c.height)
+      let x0 = width, y0 = height, x1 = -1, y1 = -1
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4
+          const ink = data[i + 3] > 40 && (data[i] + data[i + 1] + data[i + 2]) / 3 < 200
+          if (ink) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+        }
+      if (x1 < 0) return resolve(src)
+      const pad = 2
+      x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(width - 1, x1 + pad); y1 = Math.min(height - 1, y1 + pad)
+      const out = document.createElement('canvas')
+      out.width = x1 - x0 + 1
+      out.height = y1 - y0 + 1
+      out.getContext('2d')!.drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height)
+      resolve(out.toDataURL('image/png'))
+    }
+    img.onerror = () => resolve(src)
+    img.src = src
+  })
+}
 
 const field =
   'block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-navy-500 focus:ring-2 focus:ring-navy-100'
@@ -34,12 +67,18 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [showAcc, setShowAcc] = useState(false)
-  const [tab, setTab] = useState<'edit' | 'preview'>('edit')
+  const [preview, setPreview] = useState(false)
   const [storedPricing, setPricing] = useLocalState<Pricing>('pref.pricing', defaultPricing)
   const pricing = { ...defaultPricing, ...storedPricing }
   const setP = (p: Partial<Pricing>) => setPricing((x) => ({ ...defaultPricing, ...x, ...p }))
   const [companyLoaded, setCompanyLoaded] = useState(false)
   const [customDiscount, setCustomDiscount] = useState(false)
+  const [signature, setSignature] = useState('')
+  useEffect(() => {
+    let live = true
+    trimImage(company.signature).then((s) => live && setSignature(s))
+    return () => { live = false }
+  }, [company.signature])
   const t = totals(doc)
   const kind = DOC_KINDS[doc.kind]
   const patch = (p: Partial<QuoteDoc>) => setDoc((d) => ({ ...d, ...p }))
@@ -64,13 +103,13 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
   useEffect(() => {
     if (!open) return
     document.body.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (preview) setPreview(false); else onClose() } }
     window.addEventListener('keydown', onKey)
     return () => {
       document.body.style.overflow = ''
       window.removeEventListener('keydown', onKey)
     }
-  }, [open, onClose])
+  }, [open, onClose, preview])
   if (!open) return null
   const preset = doc.discount === 0 ? 'none' : doc.discountType === 'percent' && CHAINED_3.some((c) => c.pct === doc.discount) ? String(doc.discount) : 'custom'
   const discountChoice = customDiscount ? 'custom' : preset
@@ -106,12 +145,12 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
       return { ...d, lines }
     })
   const addCustom = () =>
-    setDoc((d) => ({ ...d, lines: [...d.lines, { key: uid(), title: '', desc: '', qty: 1, unit: 'รายการ', price: 0, discount: 0 }] }))
+    setDoc((d) => ({ ...d, lines: [...d.lines, { key: uid(), title: '', desc: '', qty: 1, unit: 'รายการ', price: 0, discount: 0, discountType: 'percent' }] }))
   const addAcc = (i: number) => {
     const a = accessories()[i]
     setDoc((d) => ({
       ...d,
-      lines: [...d.lines, { key: uid(), ref: `acc-${i}`, seriesId: 'acc', title: a.group, desc: a.item, qty: 1, unit: 'ชุด', list: a.pricePerSet, price: sellPrice(a.pricePerSet, pricingFor({ seriesId: 'acc' }, pricing)), discount: 0 }],
+      lines: [...d.lines, { key: uid(), ref: `acc-${i}`, seriesId: 'acc', title: a.group, desc: a.item, qty: 1, unit: 'ชุด', list: a.pricePerSet, price: sellPrice(a.pricePerSet, pricingFor({ seriesId: 'acc' }, pricing)), discount: 0, discountType: 'percent' }],
     }))
   }
 
@@ -123,6 +162,8 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
     try {
       const id = await saveQuote(doc, t.grand, quoteId)
       setQuoteId(id)
+      // issuing a receipt from a quotation approves that quotation
+      if (doc.kind === 'receipt' && doc.sourceId) await setQuoteStatus(doc.sourceId, 'approved')
       setSaved(await listQuotes())
       setStatus('saved')
       setTimeout(() => setStatus('idle'), 2000)
@@ -152,6 +193,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
       ...fresh,
       customer: d.customer, lines: d.lines, discount: d.discount, discountType: d.discountType, withholding: d.withholding, seller: d.seller,
       refNo: d.no,
+      sourceId: d.kind === 'quotation' && quoteId ? quoteId : '',
       notes: k === 'quotation' ? d.notes : '',
     }))
     setQuoteId(null)
@@ -162,7 +204,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
     setShowSaved(false)
   }
   const copySaved = (q: SavedQuote) => {
-    setDoc(() => { const d = normalizeDoc(q.doc); return { ...d, no: nextQuoteNo(numbers(), d.kind), date: newDoc('').date } })
+    setDoc(() => { const d = normalizeDoc(q.doc); return copyOf(d, nextQuoteNo(numbers(), d.kind)) })
     setQuoteId(null)
     setShowSaved(false)
   }
@@ -182,8 +224,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
       `${kind.th} ${doc.no}${doc.customer.name ? ` — ${doc.customer.name}` : ''}`,
       ...doc.lines.map((l, i) => `${i + 1}. ${l.title} × ${l.qty} ${l.unit} = ${money(lineNet(l))} บาท`),
       t.discount ? `ส่วนลด −${money(t.discount)} บาท` : '',
-      `ภาษีมูลค่าเพิ่ม 7% ${money(t.vat)} บาท`,
-      `ยอดรวมทั้งสิ้น ${money(t.grand)} บาท`,
+      `ยอดรวมทั้งสิ้น ${money(t.grand)} บาท (รวมภาษีมูลค่าเพิ่ม 7% ${money(t.vat)} บาท)`,
       t.wht ? `หัก ณ ที่จ่าย 3% −${money(t.wht)} บาท · ยอดชำระ ${money(t.payable)} บาท` : '',
       company.name ? `\n${company.name}${company.phone ? ` โทร ${company.phone}` : ''}` : '',
     ]
@@ -192,7 +233,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
     window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
   }
 
-  const onLogo = (file: File | undefined) => {
+  const onImage = (key: 'logo' | 'signature', file: File | undefined) => {
     if (!file) return
     const img = new Image()
     img.onload = () => {
@@ -201,7 +242,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
       c.width = Math.round(img.width * scale)
       c.height = Math.round(img.height * scale)
       c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
-      const next = { ...company, logo: c.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.9) }
+      const next = { ...company, [key]: c.toDataURL(file.type === 'image/png' || key === 'signature' ? 'image/png' : 'image/jpeg', 0.9) }
       setCompany(next)
       persistCompany(next)
       URL.revokeObjectURL(img.src)
@@ -213,26 +254,17 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
   const setCust = (p: Partial<QuoteDoc['customer']>) => setDoc((d) => ({ ...d, customer: { ...d.customer, ...p } }))
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#e9eef5] lg:flex-row">
-      {/* mobile tabs */}
-      <div className="no-print flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-2 lg:hidden">
-        <div className="flex flex-1 rounded-lg bg-slate-100 p-0.5 text-sm font-semibold">
-          {(['edit', 'preview'] as const).map((x) => (
-            <button key={x} onClick={() => setTab(x)} className={`flex-1 rounded-md py-1.5 ${tab === x ? 'bg-white text-navy-800 shadow-sm' : 'text-slate-500'}`}>
-              {x === 'edit' ? 'แก้ไข' : 'ดูตัวอย่าง'}
-            </button>
-          ))}
-        </div>
-        <button onClick={onClose} aria-label="ปิด" className="rounded-full p-2 text-slate-500 ring-1 ring-slate-200"><X size={16} /></button>
-      </div>
-
+    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#e9eef5]">
       {/* ── Editor ── */}
-      <section className={`no-print min-h-0 flex-1 flex-col bg-white shadow-2xl shadow-navy-900/10 lg:m-6 lg:mr-0 lg:flex lg:max-w-[620px] lg:flex-none lg:basis-[620px] lg:rounded-3xl ${tab === 'edit' ? 'flex' : 'hidden'}`}>
-        <div className="hidden items-start justify-between px-6 pt-6 lg:flex">
+      <section className="no-print mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col bg-white shadow-2xl shadow-navy-900/10 lg:my-6 lg:rounded-3xl">
+        <div className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-6 lg:pt-6">
           <div>
-            <h2 className="text-2xl font-bold text-navy-900">{kind.th}</h2>
-            <p className="mt-1 text-sm text-slate-500">กรอกข้อมูลลูกค้า ปรับรายการ ส่วนลด แล้วบันทึกหรือพิมพ์เป็น PDF</p>
+            <h2 className="text-xl font-bold text-navy-900 sm:text-2xl">{kind.th}</h2>
+            <p className="mt-1 hidden text-sm text-slate-500 sm:block">กรอกข้อมูลลูกค้า ปรับรายการ ส่วนลด แล้วกดดูตัวอย่างหรือพิมพ์ได้เลย ไม่ต้องบันทึกก่อน</p>
           </div>
+          <button onClick={() => setPreview(true)} className="ml-auto flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-navy-800 ring-1 ring-slate-200 hover:bg-slate-50">
+            <Eye size={16} /> ดูตัวอย่าง
+          </button>
           <button onClick={onClose} aria-label="ปิด" className="rounded-full p-2 text-slate-500 ring-1 ring-slate-200 hover:text-slate-900"><X size={18} /></button>
         </div>
 
@@ -265,6 +297,9 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
             <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${quoteId ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
               {quoteId ? 'บันทึกในระบบแล้ว' : 'ยังไม่ได้บันทึก'}
             </span>
+            {quoteId && doc.kind === 'quotation' && shownStatus(doc) !== 'draft' && (
+              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS[shownStatus(doc)].cls}`}>{STATUS[shownStatus(doc)].th}</span>
+            )}
             <button onClick={() => setShowSaved((v) => !v)} className="ml-auto flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold text-navy-700 hover:bg-navy-50">
               <FolderOpen size={15} /> ที่บันทึกไว้ ({saved.length})
             </button>
@@ -350,7 +385,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
                   }}
                   className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-semibold text-slate-800 outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100">
                   <option value="none">ไม่มีส่วนลด</option>
-                  {CHAINED_3.map((c) => <option key={c.pct} value={String(c.pct)}>{c.label}{c.pct !== 3 ? ` (= ${c.pct}%)` : ''}</option>)}
+                  {CHAINED_3.map((c) => <option key={c.pct} value={String(c.pct)}>{c.label}</option>)}
                   <option value="custom">กำหนดเอง…</option>
                 </select>
               </label>
@@ -375,10 +410,10 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
               </label>
             </div>
             <div className="space-y-1.5 border-t border-slate-200 pt-3 tabular">
-              <Row k="รวมเป็นเงิน" v={money(t.sum)} />
-              {t.discount > 0 && <Row k="ส่วนลด" v={`−${money(t.discount)}`} tone="text-rose-700" />}
-              {t.discount > 0 && <Row k="ราคาหลังหักส่วนลด" v={money(t.afterDiscount)} />}
-              <Row k="ภาษีมูลค่าเพิ่ม 7%" v={money(t.vat)} />
+              {t.discount > 0 && <Row k="รวมเป็นเงิน" v={money(t.sum)} />}
+              {t.discount > 0 && <Row k={doc.discountType === 'percent' ? `ส่วนลด ${discountLabel(doc.discount)}` : 'ส่วนลด'} v={`−${money(t.discount)}`} tone="text-rose-700" />}
+              <Row k="ราคาไม่รวมภาษีมูลค่าเพิ่ม" v={money(t.preVat)} muted />
+              <Row k="ภาษีมูลค่าเพิ่ม 7%" v={money(t.vat)} muted />
               <div className="flex justify-between border-t border-slate-200 pt-2 text-lg font-bold text-navy-900"><span>รวมทั้งสิ้น</span><span>{money(t.grand)}</span></div>
               {t.wht > 0 && <Row k="หัก ณ ที่จ่าย 3%" v={`−${money(t.wht)}`} tone="text-rose-700" />}
               {t.wht > 0 && <div className="flex justify-between font-bold text-navy-900"><span>ยอดชำระ</span><span>{money(t.payable)}</span></div>}
@@ -422,6 +457,12 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
                 <input type="checkbox" checked={doc.copies} onChange={(e) => patch({ copies: e.target.checked })} className="h-4 w-4 accent-navy-800" />
                 พิมพ์ต้นฉบับ + สำเนา (2 หน้า)
               </label>
+              {company.signature && (
+                <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 sm:col-span-3">
+                  <input type="checkbox" checked={doc.signed} onChange={(e) => patch({ signed: e.target.checked })} className="h-4 w-4 accent-navy-800" />
+                  ใส่ลายเซ็นและวันที่ในช่อง “{kind.sign[1]}”
+                </label>
+              )}
               <F label={doc.kind === 'quotation' ? 'หมายเหตุทั่วไป (ของร้านคุณ — ค่าติดตั้ง การชำระเงิน ระยะเวลา)' : 'หมายเหตุ'} className="sm:col-span-3">
                 <textarea value={doc.notes} onChange={(e) => patch({ notes: e.target.value })} rows={doc.kind === 'quotation' ? 7 : 3} className={field} />
               </F>
@@ -431,13 +472,16 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
                 </button>
                 <button onClick={() => patch({ notes: company.defaultNotes })} className="text-slate-500 hover:underline">ใช้หมายเหตุเริ่มต้น</button>
               </div>
-              <div className="rounded-xl bg-slate-50 p-3 sm:col-span-3">
-                <label className="flex cursor-pointer items-start gap-2 text-sm font-semibold text-slate-700">
-                  <input type="checkbox" checked={doc.productNotes !== false} onChange={(e) => patch({ productNotes: e.target.checked })} className="mt-0.5 h-4 w-4 accent-navy-800" />
-                  <span>แสดงเงื่อนไขตามรุ่นสินค้า <span className="font-normal text-slate-500">— การรับประกันและสิ่งที่ไม่รวมในราคา จากแฟ้มราคา STAR-AIRE ใส่ให้อัตโนมัติตามรายการ</span></span>
-                </label>
-                {doc.productNotes !== false && (
-                  <ProductNotesList lines={doc.lines} className="mt-2 pl-6 text-xs text-slate-600" empty="เพิ่มแอร์จากแคตตาล็อกแล้วเงื่อนไขจะขึ้นที่นี่" />
+              <div className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-600 sm:col-span-3">
+                เงื่อนไขตามรุ่นจากแฟ้ม STAR-AIRE (การรับประกัน สิ่งที่ไม่รวมในราคา ฯลฯ) จะ<b>เพิ่มลงหมายเหตุให้อัตโนมัติ</b>เมื่อเพิ่มแอร์ — แก้หรือลบในช่องหมายเหตุได้เลย
+                {doc.autoNotes.length > 0 && (
+                  <button onClick={() => patch({ autoNotes: [] })} className="ml-1 font-semibold text-navy-700 hover:underline">ใส่ข้อที่ลบไปกลับคืน</button>
+                )}
+                {doc.productNotes !== false && productNotes(doc.lines).length > 0 && (
+                  <label className="mt-2 flex cursor-pointer items-center gap-2 font-semibold text-slate-700">
+                    <input type="checkbox" checked onChange={() => patch({ productNotes: false })} className="h-4 w-4 accent-navy-800" />
+                    ใบนี้ยังพิมพ์เงื่อนไขแบบเดิมท้ายใบ (เอาติ๊กออกถ้าไม่ต้องการ)
+                  </label>
                 )}
               </div>
             </div>
@@ -449,10 +493,17 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
               <div className="flex items-center gap-3 sm:col-span-2">
                 <label className="flex h-20 w-36 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400 hover:border-navy-300">
                   {company.logo ? <img src={company.logo} alt="โลโก้" className="max-h-full max-w-full object-contain" /> : <span className="flex flex-col items-center text-xs"><ImagePlus size={20} />อัปโหลดโลโก้</span>}
-                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onLogo(e.target.files?.[0])} />
+                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onImage('logo', e.target.files?.[0])} />
                 </label>
                 {company.logo && (
                   <button onClick={() => { const next = { ...company, logo: '' }; setCompany(next); persistCompany(next) }} className="text-xs font-semibold text-rose-600 hover:underline">ลบโลโก้</button>
+                )}
+                <label className="ml-auto flex h-20 w-36 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-white text-slate-400 hover:border-navy-300">
+                  {company.signature ? <img src={company.signature} alt="ลายเซ็น" className="max-h-full max-w-full object-contain" /> : <span className="flex flex-col items-center text-xs"><PenLine size={20} />อัปโหลดลายเซ็น</span>}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onImage('signature', e.target.files?.[0])} />
+                </label>
+                {company.signature && (
+                  <button onClick={() => { const next = { ...company, signature: '' }; setCompany(next); persistCompany(next) }} className="text-xs font-semibold text-rose-600 hover:underline">ลบลายเซ็น</button>
                 )}
               </div>
               <F label="ชื่อบริษัท / ร้าน" className="sm:col-span-2"><input value={company.name} onChange={(e) => setCompany({ ...company, name: e.target.value })} placeholder="บริษัท ตัวอย่าง จำกัด" className={field} /></F>
@@ -482,6 +533,9 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
             {status === 'saving' ? <Loader2 size={15} className="animate-spin" /> : status === 'saved' ? <Check size={15} className="text-emerald-600" /> : <Save size={15} />}
             {status === 'saved' ? 'บันทึกแล้ว' : 'บันทึก'}
           </button>
+          <button onClick={() => setPreview(true)} className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-navy-800 ring-1 ring-slate-200 hover:bg-slate-50">
+            <Eye size={15} /> <span className="hidden sm:inline">ดูตัวอย่าง</span>
+          </button>
           <button onClick={shareLine} disabled={!doc.lines.length} className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-navy-800 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40">
             <Share2 size={15} /> LINE
           </button>
@@ -491,13 +545,21 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
         </div>
       </section>
 
-      {/* ── A4 preview (also what gets printed) ── */}
-      <section className={`min-h-0 flex-1 flex-col gap-2.5 overflow-auto p-4 lg:flex lg:p-6 print:flex print:p-0 ${tab === 'preview' ? 'flex' : 'hidden'}`}>
-        <div className="no-print text-xs font-semibold tracking-[0.15em] text-slate-500">ตัวอย่างเมื่อพิมพ์ (A4)</div>
-        <div className="print-area flex flex-col gap-6 print:block">
-          {(doc.copies ? ['ต้นฉบับ', 'สำเนา'] : ['']).map((copy) => <QuotePaper key={copy} doc={doc} company={company} copy={copy} />)}
+      {/* ── A4 preview overlay; the papers are always rendered so “พิมพ์” works without opening it ── */}
+      <div className={preview ? 'fixed inset-0 z-[60] flex flex-col bg-slate-900/70 backdrop-blur-sm' : 'hidden print:block'}>
+        <div className="no-print flex items-center gap-2 bg-white px-4 py-2.5 shadow-sm">
+          <div className="mr-auto font-bold text-navy-900">ตัวอย่าง {kind.th} <span className="font-normal text-slate-500">{doc.no}</span></div>
+          <button onClick={() => window.print()} className="flex items-center gap-2 rounded-xl bg-navy-800 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-900">
+            <Printer size={16} /> พิมพ์ / PDF
+          </button>
+          <button onClick={() => setPreview(false)} aria-label="ปิดตัวอย่าง" className="rounded-full p-2 text-slate-500 ring-1 ring-slate-200 hover:text-slate-900"><X size={18} /></button>
         </div>
-      </section>
+        <div className="flex-1 overflow-auto p-4 sm:p-8 print:overflow-visible print:p-0" onClick={(e) => e.target === e.currentTarget && setPreview(false)}>
+          <div className="print-area flex flex-col items-start gap-6 sm:items-center print:block">
+            {(doc.copies ? ['ต้นฉบับ', 'สำเนา'] : ['']).map((copy) => <QuotePaper key={copy} doc={doc} company={{ ...company, signature }} copy={copy} />)}
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -544,6 +606,8 @@ function LineEditor({ line: l, index, last, cost, onChange, onRemove, onDuplicat
 }) {
   const icon = 'rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30'
   const small = 'w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right text-sm tabular outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100'
+  // profit per unit before VAT, after this line's discount
+  const unitProfit = l.qty ? exVat(lineNet(l) / l.qty) - cost : 0
   return (
     <li className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
       <div className="flex items-start gap-2">
@@ -559,20 +623,20 @@ function LineEditor({ line: l, index, last, cost, onChange, onRemove, onDuplicat
           <button onClick={() => onMove(1)} disabled={last} aria-label="เลื่อนลง" className={icon}><ArrowDown size={13} /></button>
         </div>
       </div>
-      <div className="mt-2 grid grid-cols-[1fr_0.8fr_1.3fr_1.1fr] items-end gap-2 pl-7 text-[11px] font-semibold text-slate-500">
+      <div className="mt-2 grid grid-cols-[0.8fr_0.8fr_1.3fr_1.5fr] items-end gap-2 pl-7 text-[11px] font-semibold text-slate-500">
         <label>จำนวน<input type="number" min={0} step="any" value={l.qty} onChange={(e) => onChange({ qty: Math.max(0, Number(e.target.value)) })} className={small} /></label>
         <label>หน่วย<input value={l.unit} onChange={(e) => onChange({ unit: e.target.value })} className={`${small} text-left`} /></label>
-        <label>ราคา/หน่วย (ก่อน VAT)<input type="number" min={0} step="any" value={l.price} onChange={(e) => onChange({ price: Math.max(0, Number(e.target.value)) })} className={small} />
+        <label>ราคา/หน่วย (รวม VAT)<input type="number" min={0} step="any" value={l.price} onChange={(e) => onChange({ price: Math.max(0, Number(e.target.value)) })} className={small} />
         </label>
-        <label>ส่วนลด (บาท)<input type="number" min={0} step="any" value={l.discount || ''} placeholder="0" onChange={(e) => onChange({ discount: Math.max(0, Number(e.target.value)) })} className={small} /></label>
+        <LineDiscountField line={l} onChange={onChange} />
       </div>
       <div className="mt-2 flex items-center gap-1 pl-7">
         {l.list != null ? (
-          <span className={`text-[11px] ${l.price < cost ? 'font-semibold text-rose-600' : 'text-slate-400'}`}>
-            ทุน {money(cost)} · {l.price < cost ? 'ต่ำกว่าทุน' : `กำไร ${money(l.price - cost)}`}/หน่วย
+          <span className={`text-[11px] ${unitProfit < 0 ? 'font-semibold text-rose-600' : 'text-slate-400'}`}>
+            ทุน {money(cost)} (ก่อน VAT) · {unitProfit < 0 ? `ขาดทุน ${money(-unitProfit)}` : `กำไร ${money(unitProfit)}`}/หน่วย
           </span>
         ) : (
-          <label className="flex items-center gap-1.5 text-[11px] text-slate-400">ทุน/หน่วย
+          <label className="flex items-center gap-1.5 text-[11px] text-slate-400" title="เงินที่จ่ายจริงต่อหน่วย เช่น ค่าช่างติดตั้ง">ทุน/หน่วย
             <input type="number" min={0} step="any" value={l.cost || ''} placeholder="ไม่บังคับ" onChange={(e) => onChange({ cost: Math.max(0, Number(e.target.value)) })}
               className="w-24 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-right text-xs tabular outline-none focus:border-navy-500" />
           </label>
@@ -582,6 +646,44 @@ function LineEditor({ line: l, index, last, cost, onChange, onRemove, onDuplicat
         <button onClick={onRemove} title="ลบรายการ" aria-label="ลบรายการ" className="rounded-md p-1.5 text-slate-300 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={14} /></button>
       </div>
     </li>
+  )
+}
+
+/** 8.7327 → "8.7327%" */
+const discountLabel = (pct: number) => `${pct}%`
+
+/** Per-line discount: ready-made 3% steps, or a custom % or baht amount. */
+function LineDiscountField({ line: l, onChange }: { line: QuoteLine; onChange: (p: Partial<QuoteLine>) => void }) {
+  const [custom, setCustom] = useState<'pct' | 'baht' | null>(null)
+  const preset = !l.discount ? 'none' : l.discountType === 'percent' ? (CHAINED_3.some((c) => c.pct === l.discount) ? String(l.discount) : 'pct') : 'baht'
+  const choice = custom ?? preset
+  const box = 'w-full rounded-lg border border-slate-300 bg-white px-1.5 py-1.5 text-sm text-slate-800 tabular outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100'
+  return (
+    <label>ส่วนลด
+      <div className="flex gap-1">
+        <select value={choice} aria-label="ส่วนลดรายการ"
+          onChange={(e) => {
+            const v = e.target.value
+            if (v === 'pct' || v === 'baht') {
+              setCustom(v)
+              onChange({ discountType: v === 'pct' ? 'percent' : 'baht', discount: 0 })
+            } else {
+              setCustom(null)
+              onChange(v === 'none' ? { discount: 0 } : { discount: Number(v), discountType: 'percent' })
+            }
+          }}
+          className={`${box} min-w-0 flex-1 font-semibold`}>
+          <option value="none">ไม่ลด</option>
+          {CHAINED_3.map((c) => <option key={c.pct} value={String(c.pct)}>{c.label}</option>)}
+          <option value="pct">กำหนด %</option>
+          <option value="baht">กำหนด บาท</option>
+        </select>
+        {(choice === 'pct' || choice === 'baht') && (
+          <input type="number" min={0} step="any" value={l.discount || ''} placeholder={choice === 'pct' ? '%' : 'บาท'} aria-label={choice === 'pct' ? 'ส่วนลด %' : 'ส่วนลด บาท'}
+            onChange={(e) => onChange({ discount: Math.max(0, Number(e.target.value)) })} className={`${box} w-16 text-right`} />
+        )}
+      </div>
+    </label>
   )
 }
 
@@ -619,8 +721,8 @@ function PricingSection({ pricing: p, setP }: { pricing: Pricing; setP: (p: Part
           </label>
         </div>
         <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600 tabular">
-          ตัวอย่าง ราคาแฟ้ม {money(ex)} → ราคาขายก่อน VAT <b className="text-slate-800">{money(sell)}</b> · ลูกค้าจ่าย <b className="text-slate-800">{money(Math.round(sell * 107) / 100)}</b>
-          <br />ทุนจริง {money(unitCostOf(ex, p))} (dealer {money(ex * (1 - p.dealer / 100))} รวม VAT{p.ship ? ` + ค่าส่ง ${money(shipCost(p))}` : ''}) · กำไร <b className="text-slate-800">{money(sell - unitCostOf(ex, p))}</b>/เครื่อง
+          ตัวอย่าง ราคาแฟ้ม {money(ex)} → ราคาขาย (รวม VAT) <b className="text-slate-800">{money(sell)}</b>
+          <br />ทุนจริง {money(unitCostOf(ex, p))} ก่อน VAT (dealer {money(ex * (1 - p.dealer / 100))} รวม VAT{p.ship ? ` + ค่าส่ง ${money(p.ship)}` : ''}) · กำไร <b className="text-slate-800">{money(exVat(sell) - unitCostOf(ex, p))}</b>/เครื่อง
         </div>
         <p className="text-[11px] text-slate-400">ค่าขนส่งบวกเข้าราคาแอร์ให้ลูกค้า (ไม่แยกบรรทัด) และไม่คิดกับอุปกรณ์เสริม · ตั้งค่านี้เก็บในเครื่องนี้ · ใช้กับรายการที่เพิ่มใหม่ ส่วนรายการเดิมกด “อัปเดตราคา”</p>
       </div>
@@ -686,7 +788,7 @@ function QuotePaper({ doc, company, copy }: { doc: QuoteDoc; company: Company; c
   const showPayment = doc.kind !== 'receipt' && company.payment.trim()
 
   return (
-    <div className="relative mx-auto flex min-h-[1123px] w-[794px] shrink-0 flex-col overflow-hidden bg-white px-12 py-10 text-[12px] leading-relaxed text-slate-800 shadow-xl shadow-navy-900/10 print:min-h-[264mm] print:w-full print:break-after-page print:p-0 print:shadow-none">
+    <div className="relative mx-auto flex min-h-[1123px] w-[794px] shrink-0 flex-col overflow-hidden bg-white px-12 py-10 text-[12px] leading-relaxed text-slate-800 shadow-xl shadow-navy-900/10 print:min-h-[264mm] print:w-full print:p-0 print:shadow-none">
       {/* corner mark */}
       <div className="absolute right-6 top-0 h-16 w-16 bg-navy-800 [clip-path:polygon(0_0,100%_0,100%_100%)] print:right-0" style={exact} />
 
@@ -730,7 +832,8 @@ function QuotePaper({ doc, company, copy }: { doc: QuoteDoc; company: Company; c
       </div>
 
       {/* items */}
-      <table className="mt-5 w-full border-collapse tabular">
+      <div className="mt-5 text-right text-[11px] text-slate-500">ราคารวมภาษีมูลค่าเพิ่มแล้ว</div>
+      <table className="mt-1 w-full border-collapse tabular">
         <thead>
           <tr className="border-y border-slate-300 text-slate-700">
             <th className="w-9 py-1.5 text-center font-semibold">#</th>
@@ -751,7 +854,7 @@ function QuotePaper({ doc, company, copy }: { doc: QuoteDoc; company: Company; c
               </td>
               <td className="px-2 py-2 text-center">{num(l.qty)} {l.unit}</td>
               <td className="px-2 py-2 text-right">{money(l.price)}</td>
-              {anyLineDiscount && <td className="px-2 py-2 text-right">{l.discount ? money(l.discount) : '-'}</td>}
+              {anyLineDiscount && <td className="px-2 py-2 text-right">{!l.discount ? '-' : l.discountType === 'percent' ? discountLabel(l.discount) : money(lineDiscount(l))}</td>}
               <td className="px-2 py-2 text-right">{money(anyLineDiscount ? lineNet(l) : lineGross(l))}</td>
             </tr>
           ))}
@@ -765,9 +868,10 @@ function QuotePaper({ doc, company, copy }: { doc: QuoteDoc; company: Company; c
       <div className="mt-3 grid break-inside-avoid grid-cols-[1fr_auto] items-end gap-6 tabular">
         <div className="pb-1">({bahtText(t.grand)})</div>
         <div className="space-y-1">
-          {sumRow('รวมเป็นเงิน', t.sum)}
-          {t.discount > 0 && sumRow('ส่วนลด', t.discount)}
-          {t.discount > 0 && sumRow('ราคาหลังหักส่วนลด', t.afterDiscount)}
+          {/* reads top to bottom: before VAT + VAT = total */}
+          {t.discount > 0 && sumRow('รวมเป็นเงิน', t.sum)}
+          {t.discount > 0 && sumRow(doc.discountType === 'percent' ? `ส่วนลด ${discountLabel(doc.discount)}` : 'ส่วนลด', t.discount)}
+          {sumRow('ราคาไม่รวมภาษีมูลค่าเพิ่ม', t.preVat)}
           {sumRow('ภาษีมูลค่าเพิ่ม 7%', t.vat)}
           {sumRow('จำนวนเงินรวมทั้งสิ้น', t.grand, true)}
         </div>
@@ -807,18 +911,25 @@ function QuotePaper({ doc, company, copy }: { doc: QuoteDoc; company: Company; c
       {/* signatures: customer side · company side */}
       <div className="mt-auto grid break-inside-avoid grid-cols-2 gap-10 pt-12 text-center">
         {[
-          { org: c.name || 'ลูกค้า', role: kind.sign[0], name: c.contact },
-          { org: company.name || 'บริษัท', role: kind.sign[1], name: doc.kind === 'quotation' ? '' : doc.seller },
+          { org: c.name || 'ลูกค้า', role: kind.sign[0], name: c.contact, sig: '', date: '' },
+          {
+            org: company.name || 'บริษัท', role: kind.sign[1], name: doc.kind === 'quotation' ? '' : doc.seller,
+            sig: doc.signed ? company.signature : '', date: doc.signed && company.signature ? thaiDate(doc.date) : '',
+          },
         ].map((s) => (
           <div key={s.role} className="rounded-sm border border-slate-200 px-4 pb-3 pt-2">
             <div className="truncate text-[11px] text-navy-700">ในนาม {s.org}</div>
-            <div className="mt-10 grid grid-cols-2 gap-4">
+            <div className="mt-2 grid grid-cols-2 items-end gap-4">
               <div>
-                <div className="border-b border-dotted border-slate-400 pb-0.5 text-slate-600">{s.name || ' '}</div>
+                <div className="relative h-12">
+                  {/* the signature's lower edge overlaps the dotted line, like a pen signature */}
+                  {s.sig && <img src={s.sig} alt="" className="absolute -bottom-6 left-1/2 max-h-12 max-w-[95%] -translate-x-1/2 object-contain mix-blend-multiply" />}
+                </div>
+                <div className="border-b border-dotted border-slate-400 pb-0.5 text-slate-600">{s.name || '\u00a0'}</div>
                 <div className="mt-1 text-[11px]">{s.role}</div>
               </div>
               <div>
-                <div className="border-b border-dotted border-slate-400 pb-0.5">&nbsp;</div>
+                <div className="border-b border-dotted border-slate-400 pb-0.5 text-slate-700">{s.date || '\u00a0'}</div>
                 <div className="mt-1 text-[11px]">วันที่</div>
               </div>
             </div>

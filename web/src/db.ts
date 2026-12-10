@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Catalog, Company, Member, QuoteDoc } from './types'
+import type { Catalog, Company, DocStatus, Member, QuoteDoc } from './types'
 import { emptyCompany, normalizeDoc } from './quote'
 
 const db = () => {
@@ -42,9 +42,11 @@ export async function loadCatalog(): Promise<Catalog | null> {
 export async function loadCompany(userId: string): Promise<Company> {
   const { data, error } = await db().from('profiles').select('shop_name, shop_info, company').eq('id', userId).maybeSingle()
   if (error) throw error
-  const c = (data?.company ?? {}) as Partial<Company>
-  // carry over the old free-text shop fields
-  return { ...emptyCompany, name: data?.shop_name ?? '', address: data?.shop_info ?? '', ...c }
+  const saved: Partial<Company> = { name: data?.shop_name ?? '', address: data?.shop_info ?? '', ...((data?.company ?? {}) as Partial<Company>) }
+  // empty fields fall back to the site's company (บริษัท เซต บี โซลูชันส์)
+  const out = { ...emptyCompany }
+  for (const k of Object.keys(saved) as (keyof Company)[]) if (saved[k]) out[k] = saved[k] as string
+  return out
 }
 
 export async function saveCompany(userId: string, company: Company) {
@@ -80,7 +82,7 @@ interface QuoteRow {
 }
 
 export async function listQuotes(): Promise<SavedQuote[]> {
-  const { data, error } = await db().from('quotes').select('*').order('updated_at', { ascending: false }).limit(100)
+  const { data, error } = await db().from('quotes').select('*').order('updated_at', { ascending: false }).limit(1000)
   if (error) throw error
   return (data as QuoteRow[]).map((r) => ({
     id: r.id,
@@ -117,4 +119,13 @@ export async function saveQuote(doc: QuoteDoc, total: number, id: string | null)
 export async function deleteQuote(id: string) {
   const { error } = await db().from('quotes').delete().eq('id', id)
   if (error) throw error
+}
+
+/** Change the status of a saved document (kept inside its `doc` JSON). */
+export async function setQuoteStatus(id: string, status: DocStatus) {
+  const { data, error } = await db().from('quotes').select('doc').eq('id', id).single()
+  if (error) throw error
+  const doc = { ...((data?.doc ?? {}) as Partial<QuoteDoc>), status }
+  const res = await db().from('quotes').update({ doc, updated_at: new Date().toISOString() }).eq('id', id)
+  if (res.error) throw res.error
 }

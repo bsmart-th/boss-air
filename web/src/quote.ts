@@ -1,8 +1,13 @@
-import type { Company, Customer, DocKind, QuoteDoc, QuoteLine, Series } from './types'
+import type { Company, Customer, DocKind, DocStatus, QuoteDoc, QuoteLine, Series } from './types'
 import { catalog } from './lib'
 
+/** The company this site issues documents for — used wherever the profile leaves a field empty. */
 export const emptyCompany: Company = {
-  name: '', branch: 'สำนักงานใหญ่', taxId: '', address: '', phone: '', email: '', website: '', logo: '',
+  name: 'บริษัท เซต บี โซลูชันส์ จำกัด',
+  branch: 'สำนักงานใหญ่',
+  taxId: '0655559000218',
+  address: '276/20 ถนนพิชัยสงคราม ตำบลในเมือง\nอำเภอเมืองพิษณุโลก จังหวัดพิษณุโลก 65000',
+  phone: '', email: '', website: '', logo: '',
   defaultNotes: [
     '- ราคาเครื่องปรับอากาศเป็นราคาเฉพาะตัวเครื่อง ยังไม่รวมค่าติดตั้ง (เว้นแต่ระบุเป็นรายการในใบเสนอราคานี้)',
     '- ไม่รวมท่อน้ำยาส่วนที่เกิน สายไฟ เบรกเกอร์ และงานระบบไฟฟ้าเพิ่มเติม',
@@ -12,6 +17,7 @@ export const emptyCompany: Company = {
     '- ระยะเวลาส่งสินค้าและติดตั้งประมาณ 7–15 วันหลังได้รับมัดจำ',
   ].join('\n'),
   payment: '',
+  signature: '',
 }
 
 export const DOC_KINDS: Record<DocKind, { th: string; en: string; prefix: string; short: string; seller: string; days?: string; due?: string; sign: [string, string] }> = {
@@ -43,7 +49,7 @@ export function nextQuoteNo(existing: string[], kind: DocKind = 'quotation') {
 }
 
 export function newDoc(no: string, notes = '', kind: DocKind = 'quotation'): QuoteDoc {
-  return { kind, no, refNo: '', copies: kind !== 'quotation', paidBy: kind === 'receipt' ? PAID_BY[0] : '', date: todayIso(), validDays: kind === 'invoice' ? 0 : 30, customer: { ...emptyCustomer }, lines: [], discount: 0, discountType: 'percent', withholding: false, productNotes: kind === 'quotation', notes, seller: '' }
+  return { kind, no, refNo: '', copies: kind !== 'quotation', paidBy: kind === 'receipt' ? PAID_BY[0] : '', date: todayIso(), validDays: kind === 'invoice' ? 0 : 30, customer: { ...emptyCustomer }, lines: [], discount: 0, discountType: 'percent', withholding: false, productNotes: false, notes, autoNotes: [], vatIncluded: true, signed: true, seller: '', status: 'draft', sourceId: '' }
 }
 
 /** Accepts lines saved by older versions ({label, desc, model, price, qty}). */
@@ -61,6 +67,7 @@ export function normalizeLine(l: Partial<QuoteLine> & { label?: string }): Quote
     unit: l.unit ?? 'ชุด',
     price: Number(l.price) || 0,
     discount: Number(l.discount) || 0,
+    discountType: l.discountType ?? 'baht',
     ...(l.cost != null ? { cost: Number(l.cost) } : {}),
     ...(l.list != null ? { list: Number(l.list) } : {}),
   }
@@ -71,6 +78,22 @@ export function normalizeDoc(d: Partial<QuoteDoc> & { discounts?: number[] }): Q
   const legacyPct = d.discounts?.length ? r2((1 - d.discounts.reduce((f, x) => f * (1 - x / 100), 1)) * 100) : 0
   const { discounts: _legacy, ...rest } = d
   void _legacy
+  const doc = normalizeFields(d, rest, legacyPct)
+  return doc.vatIncluded ? doc : toVatIncluded(doc)
+}
+
+/** Documents made before 2026-12-08 stored prices before VAT; same totals, shown VAT-inclusive. */
+function toVatIncluded(doc: QuoteDoc): QuoteDoc {
+  const up = (n: number) => r2((n * (100 + VAT_RATE)) / 100)
+  return {
+    ...doc,
+    vatIncluded: true,
+    discount: doc.discountType === 'baht' ? up(doc.discount) : doc.discount,
+    lines: doc.lines.map((l) => ({ ...l, price: up(l.price), discount: l.discountType === 'percent' ? l.discount : up(l.discount) })),
+  }
+}
+
+function normalizeFields(d: Partial<QuoteDoc>, rest: Partial<QuoteDoc>, legacyPct: number): QuoteDoc {
   return {
     ...newDoc(d.no ?? '', '', d.kind ?? 'quotation'),
     ...rest,
@@ -78,6 +101,9 @@ export function normalizeDoc(d: Partial<QuoteDoc> & { discounts?: number[] }): Q
     discountType: d.discountType ?? 'percent',
     withholding: d.withholding ?? false,
     productNotes: d.productNotes ?? true,
+    autoNotes: d.autoNotes ?? [],
+    signed: d.signed ?? true,
+    vatIncluded: d.vatIncluded ?? false,
     customer: { ...emptyCustomer, ...(d.customer ?? {}) },
     lines: (d.lines ?? []).map(normalizeLine),
   }
@@ -86,21 +112,27 @@ export function normalizeDoc(d: Partial<QuoteDoc> & { discounts?: number[] }): Q
 const r2 = (n: number) => Math.round(n * 100) / 100
 
 export const lineGross = (l: QuoteLine) => r2(l.qty * l.price)
-export const lineNet = (l: QuoteLine) => r2(l.qty * l.price - (l.discount || 0))
+/** Discount of a line in baht: a % of the line or a fixed amount. */
+export const lineDiscount = (l: QuoteLine) =>
+  Math.min(lineGross(l), l.discountType === 'percent' ? r2((lineGross(l) * Math.min(l.discount || 0, 100)) / 100) : l.discount || 0)
+export const lineNet = (l: QuoteLine) => r2(lineGross(l) - lineDiscount(l))
 
 export const VAT_RATE = 7
 export const WHT_RATE = 3
 
-/** Prices are before VAT: subtotal − discount, +7% VAT, optionally −3% withholding. */
+/**
+ * Prices include VAT: subtotal − discount = grand total; VAT 7% is taken out of it.
+ * Withholding 3% is on the amount before VAT.
+ */
 export function totals(doc: Pick<QuoteDoc, 'lines' | 'discount' | 'discountType' | 'withholding'>) {
   const sum = r2(doc.lines.reduce((a, l) => a + lineNet(l), 0))
   const d = Math.max(0, doc.discount || 0)
   const discount = Math.min(sum, r2(doc.discountType === 'percent' ? (sum * Math.min(d, 100)) / 100 : d))
-  const afterDiscount = r2(sum - discount)
-  const vat = r2((afterDiscount * VAT_RATE) / 100)
-  const grand = r2(afterDiscount + vat)
-  const wht = doc.withholding ? r2((afterDiscount * WHT_RATE) / 100) : 0
-  return { sum, discount, afterDiscount, vat, grand, wht, payable: r2(grand - wht) }
+  const grand = r2(sum - discount)
+  const preVat = exVat(grand)
+  const vat = r2(grand - preVat)
+  const wht = doc.withholding ? r2((preVat * WHT_RATE) / 100) : 0
+  return { sum, discount, afterDiscount: grand, preVat, vat, grand, wht, payable: r2(grand - wht) }
 }
 
 /** Catalog prices include VAT; quotations add VAT on top, so store them before VAT. */
@@ -114,11 +146,14 @@ export const listOf = (l: QuoteLine) => l.list ?? (l.cost != null ? r2((l.cost *
  * Re-base them on the catalog price, keeping the same profit %. Lines already converted are left alone.
  */
 export function rebaseOldLines(lines: QuoteLine[]): QuoteLine[] | null {
-  if (!lines.some((l) => l.cost != null && l.list == null)) return null
+  // only catalog lines (they have a series); own lines keep a typed cost and no catalog price
+  const old = (l: QuoteLine) => l.cost != null && l.list == null && !!l.seriesId
+  if (!lines.some(old)) return null
   return lines.map((l) => {
-    if (l.cost == null || l.list != null) return l
+    if (!old(l)) return l
     const list = listOf(l)
-    return { ...l, list, price: r2(l.cost ? (l.price / l.cost) * list : l.price) }
+    // `price` is VAT-inclusive by now; the old margin was price-before-VAT ÷ cost
+    return { ...l, list, price: r2(l.cost ? (exVat(l.price) / l.cost) * list : l.price) }
   })
 }
 
@@ -140,8 +175,9 @@ export const defaultPricing: Pricing = { mode: 'incl', markup: 0, dealer: 14.5, 
 
 /** Shipping per unit as a cost before VAT. */
 export const shipCost = (p: Pricing) => (p.shipVat ? exVat(p.ship) : p.ship)
-/** Selling price before VAT for a catalog price (shipping passed on to the customer). */
-export const sellPrice = (list: number, p: Pricing) => r2(withMarkup(p.mode === 'incl' ? exVat(list) : list, p.markup) + shipCost(p))
+/** Selling price incl. VAT for a catalog price; shipping is passed on to the customer at cost. */
+export const sellPrice = (list: number, p: Pricing) =>
+  r2(withMarkup(p.mode === 'incl' ? list : (list * (100 + VAT_RATE)) / 100, p.markup) + (shipCost(p) * (100 + VAT_RATE)) / 100)
 /** What one unit really costs, before VAT: dealer price + shipping. */
 export const unitCost = (list: number, p: Pricing) => r2(exVat(list * (1 - p.dealer / 100)) + shipCost(p))
 /** VAT paid on one unit that can be claimed back. */
@@ -161,14 +197,17 @@ export function profitOf(doc: QuoteDoc, p: Pricing) {
   const t = totals(doc)
   const cost = r2(doc.lines.reduce((a, l) => a + lineCost(l, p) * l.qty, 0))
   const inputVat = r2(doc.lines.reduce((a, l) => a + (l.list != null ? unitInputVat(l.list, pricingFor(l, p)) * l.qty : 0), 0))
-  const profit = r2(t.afterDiscount - cost)
+  const profit = r2(t.preVat - cost)
   return { cost, profit, pct: cost ? r2((profit / cost) * 100) : 0, inputVat, vatToPay: r2(t.vat - inputVat), missingCost: doc.lines.some((l) => l.list == null && !l.cost) }
 }
 
-/** Ready-made discounts: 3% taken 1, 2 or 3 times in a row, as one %. */
-export const CHAINED_3 = [1, 2, 3].map((n) => ({ label: Array(n).fill('3%').join(' + '), pct: Math.round((1 - 0.97 ** n) * 1e6) / 1e4 }))
+/** Ready-made discounts: 3% taken 1, 2 or 3 times in a row, shown as the real % (3%, 5.91%, 8.7327%). */
+export const CHAINED_3 = [1, 2, 3].map((n) => {
+  const pct = Math.round((1 - 0.97 ** n) * 1e6) / 1e4
+  return { label: `${pct}%`, pct }
+})
 
-/** Selling price (before VAT) from the catalog price plus a profit margin in %. */
+/** A price plus a profit margin in %. */
 export const withMarkup = (cost: number, markupPct: number) => r2(cost * (1 + (markupPct || 0) / 100))
 
 /* ── Per-model conditions taken from the price book ───────────────────────
@@ -276,6 +315,28 @@ export function productNotes(lines: QuoteLine[]): ProductNote[] {
   return out
 }
 
+/**
+ * Copy price-book conditions for the quoted models into the editable notes, once each.
+ * Returns null when there is nothing new to add.
+ */
+export function withProductNotes(doc: QuoteDoc): QuoteDoc | null {
+  if (doc.kind !== 'quotation') return null
+  const groups = productNotes(doc.lines)
+  const seen = new Set(doc.autoNotes)
+  const add: string[] = []
+  const keys: string[] = []
+  for (const g of groups)
+    for (const n of g.notes) {
+      if (seen.has(n) || doc.notes.includes(n)) continue
+      seen.add(n)
+      keys.push(n)
+      add.push(groups.length > 1 && g.label ? `- (${g.label}) ${n}` : `- ${n}`)
+    }
+  if (!add.length) return null
+  const notes = doc.notes.trimEnd()
+  return { ...doc, notes: notes ? `${notes}\n${add.join('\n')}` : add.join('\n'), autoNotes: [...doc.autoNotes, ...keys], productNotes: false }
+}
+
 export const lineRefs = (idx: number[]) => (idx.length ? `รายการที่ ${idx.join(', ')}` : '')
 
 export const money = (n: number) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -316,4 +377,34 @@ export function bahtText(amount: number) {
   const s = satang % 100
   if (b === 0 && s === 0) return 'ศูนย์บาทถ้วน'
   return `${b ? readInt(b) + 'บาท' : ''}${s ? readInt(s) + 'สตางค์' : 'ถ้วน'}`
+}
+
+/* ── Document status (list pages) ── */
+
+export type ShownStatus = DocStatus | 'expired'
+export const STATUS: Record<ShownStatus, { th: string; cls: string }> = {
+  draft: { th: 'ร่าง', cls: 'bg-slate-100 text-slate-700' },
+  approved: { th: 'อนุมัติ', cls: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
+  cancelled: { th: 'ยกเลิก', cls: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200' },
+  expired: { th: 'หมดอายุ', cls: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' },
+}
+
+/** A draft quotation past its validity (date + validDays) counts as expired. */
+export function shownStatus(d: QuoteDoc, today = todayIso()): ShownStatus {
+  if (d.status !== 'draft' || d.kind !== 'quotation') return d.status
+  return addDays(d.date, d.validDays || 30) < today ? 'expired' : 'draft'
+}
+
+/** A receipt made from a saved quotation (same customer and lines, refers to its number). */
+export function receiptFrom(q: QuoteDoc, no: string, sourceId: string): QuoteDoc {
+  return {
+    ...newDoc(no, '', 'receipt'),
+    customer: q.customer, lines: q.lines, discount: q.discount, discountType: q.discountType, withholding: q.withholding,
+    seller: q.seller, signed: q.signed, refNo: q.no, sourceId,
+  }
+}
+
+/** Copy of a document as a new draft: new number, today's date, no status or links. */
+export function copyOf(d: QuoteDoc, no: string): QuoteDoc {
+  return { ...d, no, date: todayIso(), status: 'draft', sourceId: '' }
 }

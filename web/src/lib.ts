@@ -93,7 +93,8 @@ export function useLocalState<T>(key: string, init: T) {
     const sync = (e: Event) => {
       if ((e as CustomEvent).detail !== key) return
       const s = localStorage.getItem(key)
-      if (s != null) setV(JSON.parse(s) as T)
+      if (s == null) return
+      try { setV(JSON.parse(s) as T) } catch { /* ignore unreadable values */ }
     }
     window.addEventListener('local-state', sync)
     return () => window.removeEventListener('local-state', sync)

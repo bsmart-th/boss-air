@@ -88,6 +88,8 @@ export interface QuoteLine {
   discount: number
   /** catalog price before VAT (what the dealer pays); never printed */
   cost?: number
+  /** per-line discount unit; older lines are baht */
+  discountType?: 'percent' | 'baht'
   /** catalog price — the selling price before VAT when profit is 0% */
   list?: number
 }
@@ -128,8 +130,20 @@ export interface QuoteDoc {
   /** print per-model conditions from the price book (warranty, what is not included…) */
   productNotes: boolean
   notes: string
+  /** price-book conditions already copied into `notes` (not re-added after the user deletes them) */
+  autoNotes: string[]
+  /** prices are entered including VAT (all documents since 2026-12-08) */
+  vatIncluded: boolean
+  /** print the company signature and date on this document */
+  signed: boolean
   seller: string
+  /** quotations: draft → approved (a receipt was issued from it) or cancelled; expiry is computed from date + validDays */
+  status: DocStatus
+  /** receipts/invoices: id of the saved quotation this document was issued from */
+  sourceId: string
 }
+
+export type DocStatus = 'draft' | 'approved' | 'cancelled'
 
 export interface Company {
   name: string
@@ -144,6 +158,8 @@ export interface Company {
   defaultNotes: string
   /** bank accounts / how to pay, printed on quotations and invoices */
   payment: string
+  /** data: URL of the authorised signature, printed in the company signing box */
+  signature: string
 }
 
 export interface Member {
