@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Clock, Loader2, LogOut, RefreshCw, ShieldX, TriangleAlert } from 'lucide-react'
-import { useAuth } from './AuthProvider'
+import { Clock, Loader2, LogOut, RefreshCw, ShieldX, TriangleAlert, Wrench } from 'lucide-react'
+import { rolesOf, useAuth } from './AuthProvider'
 import { StarLogo } from '../components/ui'
 import { loadCatalog } from '../db'
 import { setCatalog } from '../lib'
@@ -39,9 +39,11 @@ export function AccessGate({ children }: { children: ReactNode }) {
   const { member, memberError } = useAuth()
   const [catalogState, setCatalogState] = useState<'loading' | 'ready' | 'empty' | string>('loading')
   const approved = member?.status === 'approved'
+  // technicians only (not sales): no catalog prices
+  const canSell = rolesOf(member).canSell
 
   useEffect(() => {
-    if (!approved) return
+    if (!approved || !canSell) return
     loadCatalog()
       .then((c) => {
         if (!c) return setCatalogState('empty')
@@ -49,7 +51,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
         setCatalogState('ready')
       })
       .catch((e: Error) => setCatalogState(e.message))
-  }, [approved])
+  }, [approved, canSell])
 
   if (member === undefined) return <Spinner />
   if (!member)
@@ -70,6 +72,13 @@ export function AccessGate({ children }: { children: ReactNode }) {
     return (
       <Card icon={<ShieldX />} title="บัญชีนี้ไม่ได้รับอนุมัติ">
         กรุณาติดต่อผู้ดูแลระบบหากคิดว่าเป็นความผิดพลาด
+      </Card>
+    )
+  if (!canSell)
+    return (
+      <Card icon={<Wrench />} title="บัญชีช่าง (Partner)">
+        บัญชีนี้ตั้งเป็นช่างติดตั้ง/ล้างแอร์ หน้ารับงาน วันนัด และยอดที่จะได้รับกำลังจะเปิดใช้เร็วๆ นี้
+        <br />ถ้าต้องออกใบเสนอราคาด้วย ให้ผู้ดูแลเปิดสิทธิ์ “เซลส์” ให้ในหน้าสมาชิก
       </Card>
     )
   if (catalogState === 'loading') return <Spinner />

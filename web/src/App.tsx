@@ -1,21 +1,28 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { FileText, Info, LayoutGrid, List, LogOut, ReceiptText, Search, ShieldCheck, ShoppingBag, Store, X, type LucideIcon } from 'lucide-react'
-import { useAuth, useIsAdmin } from './auth/AuthProvider'
+import { FileText, Info, LayoutDashboard, Wallet, LayoutGrid, List, LogOut, ReceiptText, Search, ShieldCheck, ShoppingBag, Store, Users, X, type LucideIcon } from 'lucide-react'
+import { useAuth, useRoles } from './auth/AuthProvider'
 import type { Item, QuoteDoc, Row, Series } from './types'
 import { BTU_RANGES, baht, catalog, categoryById, items, matchItem, num, useLocalState, type Filters } from './lib'
 import { Chip, Segmented, StarLogo } from './components/ui'
 import { SeriesDrawer } from './components/SeriesDrawer'
-import { QuotePanel } from './components/QuotePanel'
+import { DocView, QuotePanel, useCompany } from './components/QuotePanel'
+import { Dashboard } from './components/Dashboard'
+import { DealerPricesPage, useDealerPrices } from './components/DealerPrices'
 import { AdminPanel, usePendingCount } from './components/AdminPanel'
-import { copyOf, defaultPricing, emptyCompany, newDoc, nextQuoteNo, normalizeDoc, rebaseOldLines, receiptFrom, sellPrice, shownStatus, totals, uid, withProductNotes, type Pricing } from './quote'
-import { deleteQuote, listQuotes, setQuoteStatus, type SavedQuote } from './db'
-import { QuotesPage, ReceiptsPage } from './components/DocsPages'
+import { copyOf, defaultPricing, emptyCompany, newDoc, normalizeDoc, rebaseOldLines, receiptFrom, sellPrice, shownStatus, totals, uid, withProductNotes, type Pricing } from './quote'
+import { deleteQuote, listMembers, listQuotes, setQuoteStatus, type SavedQuote } from './db'
+import { CustomersPage, customerOf, useCustomers } from './components/Customers'
+import { QuotesPage, ReceiptsPage, type Filter } from './components/DocsPages'
 import type { DocKind } from './types'
 import { InfoDrawer } from './components/InfoDrawer'
 import { SeriesCard, SeriesList } from './components/ProductViews'
 
 type View = 'grid' | 'table'
-type Page = 'catalog' | 'quotes' | 'receipts'
+type Page = 'dashboard' | 'catalog' | 'quotes' | 'receipts' | 'customers' | 'dealer'
+const PAGES: Page[] = ['dashboard', 'catalog', 'quotes', 'receipts', 'customers', 'dealer']
+const pageFromHash = () => { const h = window.location.hash.slice(1) as Page; return PAGES.includes(h) ? h : null }
+/** Screens shown over the page: the unsaved document, or a saved one (view / edit) or a new receipt. */
+type Screen = { t: 'draft' } | { t: 'doc'; id: string | null; doc: QuoteDoc; editing: boolean; owner?: string }
 
 export default function App() {
   const [f, setF] = useState<Filters>({ q: '', category: null, btu: null, inverter: 'all', voltage: 'all' })
@@ -36,17 +43,62 @@ export default function App() {
     // conditions from the price book go straight into the editable notes
     if (withProductNotes(normalizeDoc(rawDoc))) setDoc((d) => withProductNotes(d) ?? d)
   }, [rawDoc, setDoc])
-  const [quoteId, setQuoteId] = useLocalState<string | null>('quote.id', null)
   const [pricing] = useLocalState<Pricing>('pref.pricing', defaultPricing)
   const quote = doc.lines
-  const [quoteOpen, setQuoteOpen] = useState(false)
-  const isAdmin = useIsAdmin()
+  const { isAdmin } = useRoles()
   const [adminOpen, setAdminOpen] = useState(false)
   const [pending, refreshPending] = usePendingCount(isAdmin)
   const [infoOpen, setInfoOpen] = useState(false)
-  const [page, setPage] = useLocalState<Page>('page', 'catalog')
+  const co = useCompany()
+  const dp = useDealerPrices(isAdmin)
+  const cs = useCustomers(true)
+  // admins: names of the people who make documents / look after customers
+  const [owners, setOwners] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (!isAdmin) return
+    listMembers()
+      .then((ms) => setOwners(Object.fromEntries(ms.filter((m) => m.status === 'approved' && (m.role === 'admin' || m.is_sale !== false)).map((m) => [m.user_id, m.full_name || m.email]))))
+      .catch(() => {})
+  }, [isAdmin])
 
-  /* ── saved documents (list pages) ── */
+  useEffect(() => {
+    // older versions kept an opened saved document in the draft slot: that draft is already saved
+    if (localStorage.getItem('quote.id') && localStorage.getItem('quote.id') !== 'null') setDoc(() => newDoc('', '', 'quotation'))
+    localStorage.removeItem('quote.id')
+  }, [setDoc])
+
+  /* ── pages + screens on top of them, both in the browser history (the back button works) ── */
+  const [page, setPageState] = useState<Page>(() => pageFromHash() ?? 'dashboard')
+  const [stack, setStack] = useState<Screen[]>([])
+  const [quotesFilter, setQuotesFilter] = useState<Filter>('all')
+  const top = stack[stack.length - 1]
+  useEffect(() => {
+    history.replaceState({ page, depth: 0 }, '', `#${page}`)
+    const onPop = (e: PopStateEvent) => {
+      const st = e.state as { page?: Page; depth?: number } | null
+      setPageState(st?.page ?? pageFromHash() ?? 'dashboard')
+      setStack((s) => s.slice(0, Math.min(s.length, st?.depth ?? 0)))
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const go = (p: Page, filter: Filter = 'all') => {
+    setQuotesFilter(filter)
+    setStack([])
+    setPageState(p)
+    history.pushState({ page: p, depth: 0 }, '', `#${p}`)
+    window.scrollTo(0, 0)
+  }
+  const push = (x: Screen) => {
+    const next = [...stack, x]
+    setStack(next)
+    history.pushState({ page, depth: next.length }, '', `#${page}`)
+  }
+  const replaceTop = (x: Screen) => setStack((s) => [...s.slice(0, -1), x])
+  const back = useCallback(() => history.back(), [])
+
+  /* ── saved documents ── */
   const [saved, setSaved] = useState<SavedQuote[]>([])
   const [listLoading, setListLoading] = useState(true)
   const [listError, setListError] = useState<string | null>(null)
@@ -58,22 +110,31 @@ export default function App() {
       .finally(() => setListLoading(false))
   }, [])
   useEffect(() => { reload() }, [reload])
-  const closeQuote = useCallback(() => { setQuoteOpen(false); reload() }, [reload])
-  const numberFor = (kind: DocKind) => nextQuoteNo(saved.map((q) => q.quote_no), kind)
-  const draftOk = () => !doc.lines.length || !!quoteId || window.confirm('ใบที่กำลังทำอยู่ยังไม่ได้บันทึก จะเปิดใบอื่นแทนเลยไหม?')
-  const startDoc = (next: QuoteDoc, id: string | null) => {
-    setDoc(() => next)
-    setQuoteId(id)
-    setQuoteOpen(true)
+  const existingNos = useMemo(() => saved.map((q) => q.quote_no), [saved])
+
+  const viewOf = (id: string, d: QuoteDoc): Screen => ({ t: 'doc', id, doc: d, editing: false })
+  /** The unsaved document (filled from the catalog) is replaced only after asking. */
+  const replaceDraftOk = () => !doc.lines.length || window.confirm('มีใบที่ยังไม่ได้สร้างค้างอยู่ จะแทนที่ด้วยใบนี้เลยไหม?')
+  const openDraft = () => push({ t: 'draft' })
+  const newOf = (kind: DocKind) => {
+    if (doc.kind !== kind || !doc.lines.length) {
+      if (!replaceDraftOk()) return
+      setDoc(() => newDoc('', '', kind))
+    }
+    openDraft()
   }
   const docActions = {
-    onOpen: (q: SavedQuote) => draftOk() && startDoc(normalizeDoc(q.doc), q.id),
-    onCopy: (q: SavedQuote) => { const d = normalizeDoc(q.doc); if (draftOk()) startDoc(copyOf(d, numberFor(d.kind)), null) },
+    onOpen: (q: SavedQuote) => push(viewOf(q.id, normalizeDoc(q.doc))),
+    onEdit: (q: SavedQuote) => push({ t: 'doc', id: q.id, doc: normalizeDoc(q.doc), editing: true }),
+    onCopy: (q: SavedQuote) => {
+      if (!replaceDraftOk()) return
+      setDoc(() => copyOf(normalizeDoc(q.doc), ''))
+      openDraft()
+    },
     onDelete: async (q: SavedQuote) => {
       if (!window.confirm(`ลบ ${q.quote_no}${q.customer ? ` (${q.customer})` : ''} ? ลบแล้วกู้คืนไม่ได้`)) return
       try {
         await deleteQuote(q.id)
-        if (q.id === quoteId) setQuoteId(null)
         // the quotation of a deleted receipt goes back to draft (unless another receipt still refers to it)
         const src = q.doc.sourceId
         if (q.doc.kind === 'receipt' && src && !saved.some((x) => x.id !== q.id && x.doc.sourceId === src)) await setQuoteStatus(src, 'draft')
@@ -81,16 +142,48 @@ export default function App() {
       reload()
     },
   }
-  const newOf = (kind: DocKind) => draftOk() && startDoc(newDoc(numberFor(kind), '', kind), null)
-  const issueReceipt = (q: SavedQuote) => draftOk() && startDoc(receiptFrom(normalizeDoc(q.doc), numberFor('receipt'), q.id), null)
-  const cancelQuote = async (q: SavedQuote) => {
-    if (!window.confirm(`ยกเลิกใบเสนอราคา ${q.quote_no}?`)) return
-    try { await setQuoteStatus(q.id, 'cancelled') } catch (e) { window.alert((e as Error).message) }
+  const { session, signOut } = useAuth()
+  const me = session?.user.id ?? ''
+  /** the receipt belongs to whoever made the quotation (an admin may issue it for a sale) */
+  const issueReceipt = (id: string, d: QuoteDoc) => {
+    const owner = saved.find((x) => x.id === id)?.user_id
+    push({ t: 'doc', id: null, doc: receiptFrom(d, '', id), editing: true, owner: owner && owner !== me ? owner : undefined })
+  }
+  /** From the customer page: put this customer on the unsaved quotation (keeping its lines). */
+  const quoteFor = (c: Parameters<typeof customerOf>[0]) => {
+    if (doc.customer.name && doc.customerId !== c.id && doc.lines.length && !window.confirm(`ใบที่ยังไม่ได้สร้างมีลูกค้า “${doc.customer.name}” อยู่ — เปลี่ยนเป็น “${c.name}”?`)) return
+    setDoc((d) => ({ ...(d.kind === 'quotation' ? d : newDoc('', '', 'quotation')), customer: customerOf(c), customerId: c.id }))
+    openDraft()
+  }
+  const ownerName = isAdmin ? (q: SavedQuote) => (q.user_id && q.user_id !== me ? owners[q.user_id] ?? 'เซลส์' : null) : undefined
+  const cancelQuote = async (id: string, no: string) => {
+    if (!window.confirm(`ยกเลิกใบเสนอราคา ${no}?`)) return false
+    try { await setQuoteStatus(id, 'cancelled') } catch (e) { window.alert((e as Error).message); return false }
     reload()
+    return true
+  }
+
+  /** After “สร้าง…” or “บันทึกการแก้ไข”: show the document. */
+  const afterSave = (from: Screen, id: string, d: QuoteDoc) => {
+    reload()
+    if (from.t === 'draft') {
+      setDoc(() => newDoc('', '', 'quotation'))
+      return replaceTop(viewOf(id, d))
+    }
+    const below = stack[stack.length - 2]
+    if (from.t === 'doc' && from.id && below?.t === 'doc' && below.id === id) {
+      // edited from the document view: update it and go back to it
+      setStack((s) => [...s.slice(0, -2), viewOf(id, d)])
+      return history.back()
+    }
+    // a new receipt approves its quotation: refresh that view if it is underneath
+    setStack((s) => [
+      ...s.slice(0, -1).map((x) => (x.t === 'doc' && x.id && x.id === d.sourceId && d.kind === 'receipt' ? { ...x, doc: { ...x.doc, status: 'approved' as const } } : x)),
+      viewOf(id, d),
+    ])
   }
   const openDrafts = saved.filter((q) => q.doc.kind === 'quotation' && shownStatus(q.doc) === 'draft').length
   const set = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }))
-  const { session, signOut } = useAuth()
   const logout = async () => {
     if (!window.confirm('ออกจากระบบ?')) return
     for (const k of Object.keys(localStorage)) if (k.startsWith('quote.')) localStorage.removeItem(k)
@@ -130,9 +223,12 @@ export default function App() {
   const anyFilter = f.q || f.btu || f.inverter !== 'all' || f.voltage !== 'all'
 
   const nav: { id: Page; label: string; icon: LucideIcon; badge?: number }[] = [
-    { id: 'catalog', label: 'แคตตาล็อก & ราคา', icon: Store },
+    { id: 'dashboard', label: 'ภาพรวม', icon: LayoutDashboard },
+    { id: 'catalog', label: 'แคตตาล็อก', icon: Store },
     { id: 'quotes', label: 'ใบเสนอราคา', icon: FileText, badge: openDrafts },
     { id: 'receipts', label: 'ใบเสร็จรับเงิน', icon: ReceiptText },
+    { id: 'customers', label: 'ลูกค้า', icon: Users },
+    ...(isAdmin ? [{ id: 'dealer' as const, label: 'ราคาทุน', icon: Wallet }] : []),
   ]
 
   return (
@@ -142,16 +238,12 @@ export default function App() {
         <div className="px-5 py-4"><StarLogo /></div>
         <nav className="flex-1 space-y-1 px-3">
           {nav.map((n) => (
-            <button key={n.id} onClick={() => setPage(n.id)}
+            <button key={n.id} onClick={() => go(n.id)}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${page === n.id ? 'bg-navy-800 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
               <n.icon size={18} /> <span className="flex-1 text-left">{n.label}</span>
               {!!n.badge && <span className={`rounded-full px-1.5 text-[11px] tabular ${page === n.id ? 'bg-white/20' : 'bg-slate-100 text-slate-500'}`}>{n.badge}</span>}
             </button>
           ))}
-          <button onClick={() => setQuoteOpen(true)} className="mt-3 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-navy-700 ring-1 ring-navy-100 hover:bg-navy-50">
-            <ShoppingBag size={18} /> <span className="flex-1 text-left">ใบที่กำลังทำ</span>
-            {quoteQty > 0 && <span className="rounded-full bg-star px-1.5 text-[11px] font-bold text-white tabular">{quoteQty}</span>}
-          </button>
         </nav>
         <div className="space-y-1 border-t border-slate-100 px-3 py-3">
           {isAdmin && (
@@ -170,28 +262,45 @@ export default function App() {
       </aside>
 
       {/* ── Bottom tabs (mobile) ── */}
-      <nav className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden">
+      <nav className={`no-print fixed inset-x-0 bottom-0 z-40 grid ${nav.length === 6 ? 'grid-cols-6' : 'grid-cols-5'} border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden`}>
         {nav.map((n) => (
-          <button key={n.id} onClick={() => setPage(n.id)} className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${page === n.id ? 'text-navy-800' : 'text-slate-400'}`}>
-            <n.icon size={20} /> {n.label.replace(' & ราคา', '')}
+          <button key={n.id} onClick={() => go(n.id)} className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${page === n.id ? 'text-navy-800' : 'text-slate-400'}`}>
+            <n.icon size={20} /> {n.label}
             {!!n.badge && <span className="absolute right-[30%] top-1 rounded-full bg-star px-1 text-[10px] text-white">{n.badge}</span>}
           </button>
         ))}
       </nav>
 
+      {(page === 'dashboard' || (page === 'dealer' && !isAdmin)) && (
+        <main className="no-print mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
+          <Dashboard saved={saved} loading={listLoading} cartCount={doc.lines.length} onOpenCart={openDraft} onNewQuote={() => newOf('quotation')}
+            onOpen={docActions.onOpen} onStatus={(st) => go('quotes', st)} onGoReceipts={() => go('receipts')} />
+        </main>
+      )}
       {page === 'quotes' && (
         <main className="no-print mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
-          <QuotesPage saved={saved} loading={listLoading} error={listError} reload={reload} onNew={() => newOf('quotation')}
-            {...docActions} onReceipt={issueReceipt} onCancel={cancelQuote} />
+          <QuotesPage key={quotesFilter} initialFilter={quotesFilter} ownerName={ownerName} saved={saved} loading={listLoading} error={listError} reload={reload} onNew={() => newOf('quotation')}
+            cartCount={doc.kind === 'quotation' ? doc.lines.length : 0} onOpenCart={openDraft}
+            {...docActions} onReceipt={(q) => issueReceipt(q.id, normalizeDoc(q.doc))} onCancel={(q) => cancelQuote(q.id, q.quote_no)} />
+        </main>
+      )}
+      {page === 'customers' && (
+        <main className="no-print mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
+          <CustomersPage cs={cs} saved={saved} isAdmin={isAdmin} owners={owners} onOpenDoc={docActions.onOpen} onNewQuote={quoteFor} />
+        </main>
+      )}
+      {page === 'dealer' && isAdmin && (
+        <main className="no-print mx-auto max-w-5xl px-4 pb-24 pt-6 lg:px-8">
+          <DealerPricesPage dp={dp} />
         </main>
       )}
       {page === 'receipts' && (
         <main className="no-print mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
-          <ReceiptsPage saved={saved} loading={listLoading} error={listError} reload={reload} onNew={() => newOf('receipt')} {...docActions} />
+          <ReceiptsPage ownerName={ownerName} saved={saved} loading={listLoading} error={listError} reload={reload} onNew={() => newOf('receipt')} {...docActions} />
         </main>
       )}
 
-      <div className={`${quoteOpen ? 'no-print' : ''} ${page === 'catalog' ? '' : 'hidden'}`}>
+      <div className={`no-print ${page === 'catalog' ? '' : 'hidden'}`}>
         {/* Header */}
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
@@ -219,8 +328,8 @@ export default function App() {
             <button onClick={() => setInfoOpen(true)} className={`${isAdmin ? '' : 'ml-auto '} flex items-center gap-1.5 rounded-xl px-2 py-2 lg:hidden text-sm font-semibold text-slate-600 hover:bg-slate-100 sm:px-3`}>
               <Info size={16} /> <span className="hidden sm:inline">ข้อมูลตัวแทน</span>
             </button>
-            <button onClick={() => setQuoteOpen(true)} className="relative flex items-center gap-1.5 rounded-xl bg-navy-800 lg:ml-auto px-3 py-2 text-sm font-semibold text-white hover:bg-navy-900">
-              <ShoppingBag size={16} /> <span className="hidden sm:inline">ใบเสนอราคา</span>
+            <button onClick={openDraft} title="ใบที่ยังไม่ได้สร้าง — สินค้าที่กด + จะเข้ามาในใบนี้" className="relative flex items-center gap-1.5 rounded-xl bg-navy-800 lg:ml-auto px-3 py-2 text-sm font-semibold text-white hover:bg-navy-900">
+              <ShoppingBag size={16} /> <span className="hidden sm:inline">ใบที่ยังไม่ได้สร้าง</span>
               {quoteQty > 0 && (
                 <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-star px-1 text-[11px] font-bold">{quoteQty}</span>
               )}
@@ -329,18 +438,37 @@ export default function App() {
         </main>
       </div>
 
-      {quote.length > 0 && !open && !quoteOpen && page === 'catalog' && (
+      {quote.length > 0 && !open && !stack.length && page === 'catalog' && (
         <div className="fixed inset-x-3 bottom-20 z-30 flex items-center gap-3 rounded-2xl bg-navy-900 px-4 py-3 text-white shadow-2xl shadow-navy-900/40 sm:hidden">
           <div className="flex-1">
-            <div className="text-[11px] text-navy-200">ใบเสนอราคา · {quote.length} รายการ</div>
+            <div className="text-[11px] text-navy-200">ใบที่ยังไม่ได้สร้าง · {quote.length} รายการ</div>
             <div className="text-lg font-bold tabular">{baht(quoteTotal)}</div>
           </div>
-          <button onClick={() => setQuoteOpen(true)} className="rounded-xl bg-star px-4 py-3 text-sm font-semibold">ดูใบเสนอราคา</button>
+          <button onClick={openDraft} className="rounded-xl bg-star px-4 py-3 text-sm font-semibold">ทำต่อ</button>
         </div>
       )}
       <SeriesDrawer key={open?.s.id} series={open?.s ?? null} highlight={open?.key} onClose={() => setOpen(null)} quote={quote} onAdd={addToQuote}
-        onOpenQuote={() => { setOpen(null); setQuoteOpen(true) }} />
-      <QuotePanel open={quoteOpen} onClose={closeQuote} doc={doc} setDoc={setDoc} quoteId={quoteId} setQuoteId={setQuoteId} />
+        onOpenQuote={() => { setOpen(null); openDraft() }} />
+      {top?.t === 'draft' && (
+        <QuotePanel open onClose={back} doc={doc} setDoc={setDoc} savedId={null} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost={isAdmin}
+          customers={cs.list} onCustomersChanged={cs.reload}
+          onSaved={(id, d) => afterSave(top, id, d)} onPickCatalog={() => go('catalog')} />
+      )}
+      {top?.t === 'doc' && top.editing && (
+        <QuotePanel open onClose={back} doc={top.doc} setDoc={(fn) => setStack((s) => s.map((x, i) => (i === s.length - 1 && x.t === 'doc' ? { ...x, doc: fn(x.doc) } : x)))}
+          savedId={top.id} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost={isAdmin}
+          customers={cs.list} onCustomersChanged={cs.reload} ownerId={top.owner} onSaved={(id, d) => afterSave(top, id, d)} />
+      )}
+      {top?.t === 'doc' && !top.editing && top.id && (() => {
+        const { id, doc: d } = top
+        const isDraftQuote = d.kind === 'quotation' && shownStatus(d) === 'draft'
+        return (
+          <DocView doc={d} co={co} onClose={back}
+            onEdit={() => push({ t: 'doc', id, doc: d, editing: true })}
+            onReceipt={isDraftQuote ? () => issueReceipt(id, d) : undefined}
+            onCancel={isDraftQuote ? async () => { if (await cancelQuote(id, d.no)) replaceTop(viewOf(id, { ...d, status: 'cancelled' })) } : undefined} />
+        )
+      })()}
       <AdminPanel open={adminOpen} onClose={() => { setAdminOpen(false); refreshPending() }} />
       <InfoDrawer open={infoOpen} onClose={() => setInfoOpen(false)} />
     </div>

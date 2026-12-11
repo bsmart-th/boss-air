@@ -3,7 +3,7 @@ import { Ban, Copy, FilePlus2, Loader2, Pencil, ReceiptText, RefreshCw, Search, 
 import type { SavedQuote } from '../db'
 import { STATUS, addDays, money, shownStatus, thaiDate, type ShownStatus } from '../quote'
 
-type Filter = 'all' | ShownStatus
+export type Filter = 'all' | ShownStatus
 
 function PageHead({ title, sub, children }: { title: string; sub: string; children?: ReactNode }) {
   return (
@@ -27,7 +27,19 @@ function SearchBox({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   )
 }
 
-const match = (s: SavedQuote, q: string) => `${s.quote_no} ${s.customer} ${s.doc.refNo}`.toLowerCase().includes(q.trim().toLowerCase())
+/** admins: name of the sale who made a document (null = the admin's own) */
+type OwnerName = (s: SavedQuote) => string | null
+const match = (s: SavedQuote, q: string, owner?: OwnerName) => `${s.quote_no} ${s.customer} ${s.doc.refNo} ${owner?.(s) ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())
+
+function CustomerCell({ s, owner }: { s: SavedQuote; owner?: OwnerName }) {
+  const by = owner?.(s)
+  return (
+    <>
+      {s.customer || <span className="text-slate-400">ไม่ระบุลูกค้า</span>}
+      {by && <span className="block truncate text-[11px] text-slate-400">โดย {by}</span>}
+    </>
+  )
+}
 
 function Badge({ s }: { s: ShownStatus }) {
   return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS[s].cls}`}>{STATUS[s].th}</span>
@@ -55,26 +67,31 @@ function Empty({ loading, error, text, onRetry }: { loading: boolean; error: str
 
 /* ── Quotations ── */
 
-export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onCopy, onReceipt, onCancel, onDelete }: {
+export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onEdit, onCopy, onReceipt, onCancel, onDelete, initialFilter = 'all', cartCount = 0, onOpenCart, ownerName }: {
   saved: SavedQuote[]
+  ownerName?: OwnerName
   loading: boolean
   error: string | null
   reload: () => void
   onNew: () => void
   onOpen: (q: SavedQuote) => void
+  onEdit: (q: SavedQuote) => void
   onCopy: (q: SavedQuote) => void
+  initialFilter?: Filter
+  cartCount?: number
+  onOpenCart?: () => void
   onReceipt: (q: SavedQuote) => void
   onCancel: (q: SavedQuote) => void
   onDelete: (q: SavedQuote) => void
 }) {
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<Filter>(initialFilter)
   const [q, setQ] = useState('')
   const rows = useMemo(
     () => saved.filter((s) => s.doc.kind === 'quotation').map((s) => ({ s, st: shownStatus(s.doc) })),
     [saved],
   )
   const count = (f: Filter) => (f === 'all' ? rows.length : rows.filter((r) => r.st === f).length)
-  const shown = rows.filter((r) => (filter === 'all' || r.st === filter) && match(r.s, q))
+  const shown = rows.filter((r) => (filter === 'all' || r.st === filter) && match(r.s, q, ownerName))
   const tabs: Filter[] = ['all', 'draft', 'approved', 'cancelled', 'expired']
 
   return (
@@ -85,6 +102,13 @@ export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onCop
           <FilePlus2 size={16} /> สร้างใบเสนอราคา
         </button>
       </PageHead>
+
+      {cartCount > 0 && onOpenCart && (
+        <div className="flex items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+          <span className="flex-1">มีใบที่ยังไม่ได้สร้าง · {cartCount} รายการ</span>
+          <button onClick={onOpenCart} className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700">ทำต่อ</button>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-xl bg-white p-1 ring-1 ring-slate-200">
@@ -125,7 +149,7 @@ export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onCop
                   <td className="order-1 whitespace-nowrap md:order-none md:px-4 md:py-3">
                     <button onClick={() => onOpen(s)} className="font-semibold text-navy-800 hover:underline">{s.quote_no}</button>
                   </td>
-                  <td className="order-1 min-w-0 flex-1 truncate md:order-none md:max-w-[260px] md:px-4 md:py-3">{s.customer || <span className="text-slate-400">ไม่ระบุลูกค้า</span>}</td>
+                  <td className="order-1 min-w-0 flex-1 truncate md:order-none md:max-w-[260px] md:px-4 md:py-3"><CustomerCell s={s} owner={ownerName} /></td>
                   <td className="order-3 whitespace-nowrap font-semibold tabular md:order-none md:px-4 md:py-3 md:text-right">{money(s.total)}</td>
                   <td className="order-3 md:order-none md:px-4 md:py-3 md:whitespace-nowrap"><Badge s={st} /></td>
                   <td className="order-3 ml-auto md:order-none md:px-3 md:py-3">
@@ -135,7 +159,7 @@ export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onCop
                           <ReceiptText size={14} /> ออกใบเสร็จ
                         </button>
                       )}
-                      <IconBtn title="เปิด / แก้ไข" onClick={() => onOpen(s)}><Pencil size={15} /></IconBtn>
+                      <IconBtn title="แก้ไข" onClick={() => onEdit(s)}><Pencil size={15} /></IconBtn>
                       <IconBtn title="คัดลอกเป็นใบใหม่" onClick={() => onCopy(s)}><Copy size={15} /></IconBtn>
                       {st === 'draft' && <IconBtn title="ยกเลิกใบนี้" onClick={() => onCancel(s)} tone="hover:text-rose-600 hover:bg-rose-50"><Ban size={15} /></IconBtn>}
                       {st !== 'approved' && <IconBtn title="ลบ" onClick={() => onDelete(s)} tone="hover:text-rose-600 hover:bg-rose-50"><Trash2 size={15} /></IconBtn>}
@@ -153,19 +177,21 @@ export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onCop
 
 /* ── Receipts ── */
 
-export function ReceiptsPage({ saved, loading, error, reload, onNew, onOpen, onCopy, onDelete }: {
+export function ReceiptsPage({ saved, loading, error, reload, onNew, onOpen, onEdit, onCopy, onDelete, ownerName }: {
   saved: SavedQuote[]
+  ownerName?: OwnerName
   loading: boolean
   error: string | null
   reload: () => void
   onNew: () => void
   onOpen: (q: SavedQuote) => void
+  onEdit: (q: SavedQuote) => void
   onCopy: (q: SavedQuote) => void
   onDelete: (q: SavedQuote) => void
 }) {
   const [q, setQ] = useState('')
   const rows = useMemo(() => saved.filter((s) => s.doc.kind === 'receipt'), [saved])
-  const shown = rows.filter((s) => match(s, q))
+  const shown = rows.filter((s) => match(s, q, ownerName))
   const sum = shown.reduce((a, s) => a + s.total, 0)
 
   return (
@@ -206,13 +232,13 @@ export function ReceiptsPage({ saved, loading, error, reload, onNew, onOpen, onC
                   <td className="order-1 whitespace-nowrap md:order-none md:px-4 md:py-3">
                     <button onClick={() => onOpen(s)} className="font-semibold text-navy-800 hover:underline">{s.quote_no}</button>
                   </td>
-                  <td className="order-1 min-w-0 flex-1 truncate md:order-none md:max-w-[240px] md:px-4 md:py-3">{s.customer || <span className="text-slate-400">ไม่ระบุลูกค้า</span>}</td>
+                  <td className="order-1 min-w-0 flex-1 truncate md:order-none md:max-w-[240px] md:px-4 md:py-3"><CustomerCell s={s} owner={ownerName} /></td>
                   <td className="order-3 text-xs text-slate-500 md:order-none md:px-4 md:py-3 md:text-sm">{s.doc.refNo || '—'}</td>
                   <td className="order-3 text-xs text-slate-500 md:order-none md:px-4 md:py-3 md:text-sm">{s.doc.paidBy || '—'}</td>
                   <td className="order-3 whitespace-nowrap font-semibold tabular md:order-none md:px-4 md:py-3 md:text-right">{money(s.total)}</td>
                   <td className="order-3 ml-auto md:order-none md:px-3 md:py-3">
                     <div className="flex items-center justify-end gap-0.5">
-                      <IconBtn title="เปิด / แก้ไข" onClick={() => onOpen(s)}><Pencil size={15} /></IconBtn>
+                      <IconBtn title="แก้ไข" onClick={() => onEdit(s)}><Pencil size={15} /></IconBtn>
                       <IconBtn title="คัดลอกเป็นใบใหม่" onClick={() => onCopy(s)}><Copy size={15} /></IconBtn>
                       <IconBtn title="ลบ" onClick={() => onDelete(s)} tone="hover:text-rose-600 hover:bg-rose-50"><Trash2 size={15} /></IconBtn>
                     </div>

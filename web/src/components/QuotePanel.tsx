@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  ArrowDown, ArrowUp, Building2, Check, ChevronDown, Copy, FilePlus2, FolderOpen, ImagePlus, Loader2, PenLine,
-  Eye, Plus, Printer, Save, Search, Share2, Trash2, User, Wrench, X,
+  ArrowDown, ArrowUp, Ban, Building2, ChevronDown, Copy, FilePlus2, ImagePlus, Loader2, PenLine,
+  Eye, Pencil, Plus, Printer, ReceiptText, Save, Search, Share2, Trash2, User, UserCheck, Wrench, X,
 } from 'lucide-react'
-import { useAuth } from '../auth/AuthProvider'
-import { deleteQuote, listQuotes, loadCompany, saveCompany, saveQuote, setQuoteStatus, type SavedQuote } from '../db'
-import type { Company, DocKind, QuoteDoc, QuoteLine } from '../types'
+import { useAuth, useRoles } from '../auth/AuthProvider'
+import { loadCompany, nextDocNo, saveCompany, saveCustomer, saveQuote, setQuoteStatus } from '../db'
+import type { Company, CustomerRec, DocKind, QuoteDoc, QuoteLine } from '../types'
+import { CustomerPicker, customerOf, differs, sameName } from './Customers'
 import { baht, catalog, num, useLocalState } from '../lib'
 import {
-  CHAINED_3, DOC_KINDS, STATUS, copyOf, shownStatus, PAID_BY, addDays, bahtText, defaultPricing, emptyCompany, exVat, lineCost, lineDiscount, lineRefs, lineSellPrice, pricingFor, profitOf, sellPrice, unitCost as unitCostOf, type Pricing, productNotes, lineGross, lineNet, money, newDoc, nextQuoteNo, normalizeDoc,
+  CHAINED_3, DOC_KINDS, STATUS, shownStatus, PAID_BY, addDays, bahtText, defaultPricing, emptyCompany, emptyCustomer, exVat, lineCost, lineDiscount, lineRefs, lineSellPrice, pricingFor, profitOf, sellPrice, unitCost as unitCostOf, type Pricing, productNotes, lineGross, lineNet, money, newDoc, nextQuoteNo,
   thaiDate, totals, uid,
 } from '../quote'
 
@@ -51,54 +52,95 @@ function trimImage(src: string): Promise<string> {
 const field =
   'block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-navy-500 focus:ring-2 focus:ring-navy-100'
 
-export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: {
-  open: boolean
-  onClose: () => void
-  doc: QuoteDoc
-  setDoc: (f: (d: QuoteDoc) => QuoteDoc) => void
-  quoteId: string | null
-  setQuoteId: (id: string | null) => void
-}) {
-  const { session } = useAuth()
-  const userId = session?.user.id ?? ''
+/** Company profile (printed on every document), loaded once per signed-in user. */
+export function useCompany() {
+  const { session, member } = useAuth()
+  const { isAdmin } = useRoles()
+  // wait for the member row: admins load (and edit) their own details, others the shared ones
+  const userId = member ? session?.user.id ?? '' : ''
   const [company, setCompany] = useState<Company>(emptyCompany)
-  const [saved, setSaved] = useState<SavedQuote[]>([])
-  const [showSaved, setShowSaved] = useState(false)
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [loaded, setLoaded] = useState(false)
+  // sales print the admin's company details and can't change them
+  const [shared, setShared] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [showAcc, setShowAcc] = useState(false)
-  const [preview, setPreview] = useState(false)
-  const [storedPricing, setPricing] = useLocalState<Pricing>('pref.pricing', defaultPricing)
-  const pricing = { ...defaultPricing, ...storedPricing }
-  const setP = (p: Partial<Pricing>) => setPricing((x) => ({ ...defaultPricing, ...x, ...p }))
-  const [companyLoaded, setCompanyLoaded] = useState(false)
-  const [customDiscount, setCustomDiscount] = useState(false)
   const [signature, setSignature] = useState('')
+  useEffect(() => {
+    if (!userId) return
+    let live = true
+    loadCompany(userId, !isAdmin)
+      .then((r) => { if (live) { setCompany(r.company); setShared(r.shared); setLoaded(true) } })
+      .catch((e) => live && setError((e as Error).message))
+    return () => { live = false }
+  }, [userId, isAdmin])
   useEffect(() => {
     let live = true
     trimImage(company.signature).then((s) => live && setSignature(s))
     return () => { live = false }
   }, [company.signature])
+  const persist = useCallback(
+    (c?: Company) => { if (!shared) saveCompany(userId, c ?? company).catch((e) => setError((e as Error).message)) },
+    [userId, company, shared],
+  )
+  return { company, setCompany, persist, loaded, error, signature, shared }
+}
+export type CompanyState = ReturnType<typeof useCompany>
+
+/**
+ * Document editor. Without `savedId` it is the unsaved document (built from the catalog):
+ * “สร้าง…” saves it and the database issues its number. With `savedId` it edits a saved document.
+ */
+export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, co, dealerPrices, showCost, onSaved, onPickCatalog, customers, onCustomersChanged, ownerId }: {
+  open: boolean
+  onClose: () => void
+  doc: QuoteDoc
+  setDoc: (f: (d: QuoteDoc) => QuoteDoc) => void
+  savedId: string | null
+  /** numbers already used, for the number preview of an unsaved document */
+  existingNos: string[]
+  co: CompanyState
+  /** recorded dealer prices (cost) by catalog item key */
+  dealerPrices: Record<string, number>
+  /** pricing settings, cost and profit are for admins only */
+  showCost: boolean
+  onSaved: (id: string, doc: QuoteDoc) => void
+  onPickCatalog?: () => void
+  /** the customer list (pick a customer instead of typing) */
+  customers: CustomerRec[]
+  onCustomersChanged: () => void
+  /** admins issuing a document for a sale (receipt of that sale's quotation): the owner of the new document */
+  ownerId?: string
+}) {
+  const { company, setCompany, persist: persistCompany, loaded: companyLoaded } = co
+  const [status, setStatus] = useState<'idle' | 'saving'>('idle')
+  const [error, setError] = useState<string | null>(null)
+  const [showAcc, setShowAcc] = useState(false)
+  const [storedPricing, setPricing] = useLocalState<Pricing>('pref.pricing', defaultPricing)
+  const pricing: Pricing = { ...defaultPricing, ...storedPricing, prices: dealerPrices }
+  const setP = (p: Partial<Pricing>) => setPricing((x) => ({ ...defaultPricing, ...x, ...p }))
+  const [customDiscount, setCustomDiscount] = useState(false)
+  const [preview, setPreview] = useState(false)
   const t = totals(doc)
   const kind = DOC_KINDS[doc.kind]
+  const editing = !!savedId
+  // an unsaved document shows the number it will most likely get; the database issues the real one
+  const [dbNo, setDbNo] = useState<string | null>(null)
+  useEffect(() => {
+    if (!open || editing) return
+    let live = true
+    nextDocNo(doc.kind, doc.date).then((n) => live && setDbNo(n))
+    return () => { live = false }
+  }, [open, editing, doc.kind, doc.date])
+  const docNo = editing ? doc.no : dbNo ?? nextQuoteNo(existingNos, doc.kind, doc.date)
+  // customer fields typed in this editor (then the customer list gets the new details too)
+  const custTouched = useRef(false)
+  const linked = customers.find((x) => x.id === doc.customerId)
   const patch = (p: Partial<QuoteDoc>) => setDoc((d) => ({ ...d, ...p }))
 
   useEffect(() => {
-    if (!open || !userId) return
-    loadCompany(userId)
-      .then((c) => {
-        setCompany(c)
-        setCompanyLoaded(true)
-        setDoc((d) => (d.notes || d.kind !== 'quotation' ? d : { ...d, notes: c.defaultNotes }))
-      })
-      .catch((e) => setError(e.message))
-    listQuotes()
-      .then((qs) => {
-        setSaved(qs)
-        setDoc((d) => (d.no ? d : { ...d, no: nextQuoteNo(qs.map((q) => q.quote_no), d.kind) }))
-      })
-      .catch((e) => setError(e.message))
-  }, [open, userId, setDoc])
+    // a new quotation starts with the company's usual notes
+    if (open && !savedId && companyLoaded)
+      setDoc((d) => (d.notes || d.kind !== 'quotation' ? d : { ...d, notes: company.defaultNotes }))
+  }, [open, savedId, companyLoaded, company.defaultNotes, setDoc])
 
   useEffect(() => {
     if (!open) return
@@ -155,82 +197,58 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
   }
 
   /* ── persistence ── */
-  const persistCompany = (c = company) => saveCompany(userId, c).catch((e) => setError(e.message))
   const save = async () => {
     setStatus('saving')
     setError(null)
     try {
-      const id = await saveQuote(doc, t.grand, quoteId)
-      setQuoteId(id)
+      const d = { ...doc, customerId: await syncCustomer() }
+      const { id, no } = await saveQuote(d, t.grand, savedId, ownerId)
       // issuing a receipt from a quotation approves that quotation
-      if (doc.kind === 'receipt' && doc.sourceId) await setQuoteStatus(doc.sourceId, 'approved')
-      setSaved(await listQuotes())
-      setStatus('saved')
-      setTimeout(() => setStatus('idle'), 2000)
+      if (!savedId && doc.kind === 'receipt' && doc.sourceId) await setQuoteStatus(doc.sourceId, 'approved')
+      if (d.customerId !== doc.customerId) setDoc((x) => ({ ...x, customerId: d.customerId }))
+      onSaved(id, { ...d, no })
     } catch (e) {
       setError((e as Error).message)
+    } finally {
       setStatus('idle')
     }
   }
-  const unsavedOk = () => !doc.lines.length || !!quoteId || window.confirm('ใบปัจจุบันยังไม่ได้บันทึก ทำต่อเลย?')
-  const numbers = () => saved.map((q) => q.quote_no)
-  const newQuote = () => {
-    if (!unsavedOk()) return
-    setDoc(() => newDoc(nextQuoteNo(numbers(), doc.kind), doc.kind === 'quotation' ? company.defaultNotes : '', doc.kind))
-    setQuoteId(null)
-  }
-  /** Switch document type. A document with content becomes a new document that refers to this one (QT → BL → RE). */
-  const convertTo = (k: DocKind) => {
-    if (k === doc.kind) return
-    const fresh = newDoc(nextQuoteNo(numbers(), k), k === 'quotation' ? company.defaultNotes : '', k)
-    if (!doc.lines.length) {
-      setDoc((d) => ({ ...fresh, customer: d.customer, seller: d.seller }))
-      setQuoteId(null)
-      return
+  /** The document's customer goes into the customer list (new), or updates it (details changed here). */
+  const syncCustomer = async (): Promise<string> => {
+    const cust = doc.customer
+    if (!cust.name.trim()) return ''
+    try {
+      if (linked) {
+        if (custTouched.current && differs(customerOf(linked), cust)) {
+          await saveCustomer({ ...linked, ...cust }, linked.id)
+          onCustomersChanged()
+        }
+        return linked.id
+      }
+      const same = sameName(customers, cust.name)
+      if (same) return same.id
+      const rec = await saveCustomer({ ...cust, note: '', ...(ownerId ? { ownerId } : {}) }, null)
+      onCustomersChanged()
+      return rec.id
+    } catch (e) {
+      // before the customers SQL is run: still save the document
+      if ((e as Error).message.includes('20261211000000')) return doc.customerId
+      throw e
     }
-    if (!unsavedOk()) return
+  }
+  const clearDoc = () => {
+    if (doc.lines.length && !window.confirm('ล้างรายการทั้งหมดในใบนี้?')) return
+    setDoc(() => newDoc('', doc.kind === 'quotation' ? company.defaultNotes : '', doc.kind))
+  }
+  /** Unsaved document: switch its type, keeping customer and lines. */
+  const switchKind = (k: DocKind) => {
+    if (k === doc.kind) return
     setDoc((d) => ({
-      ...fresh,
-      customer: d.customer, lines: d.lines, discount: d.discount, discountType: d.discountType, withholding: d.withholding, seller: d.seller,
-      refNo: d.no,
-      sourceId: d.kind === 'quotation' && quoteId ? quoteId : '',
+      ...newDoc('', k === 'quotation' ? company.defaultNotes : '', k),
+      customer: d.customer, customerId: d.customerId, lines: d.lines, discount: d.discount, discountType: d.discountType, withholding: d.withholding,
+      seller: d.seller, signed: d.signed, refNo: d.refNo, sourceId: d.sourceId,
       notes: k === 'quotation' ? d.notes : '',
     }))
-    setQuoteId(null)
-  }
-  const openSaved = (q: SavedQuote) => {
-    setDoc(() => normalizeDoc(q.doc))
-    setQuoteId(q.id)
-    setShowSaved(false)
-  }
-  const copySaved = (q: SavedQuote) => {
-    setDoc(() => { const d = normalizeDoc(q.doc); return copyOf(d, nextQuoteNo(numbers(), d.kind)) })
-    setQuoteId(null)
-    setShowSaved(false)
-  }
-  const removeSaved = async (q: SavedQuote) => {
-    if (!window.confirm(`ลบ${DOC_KINDS[q.doc.kind].th} ${q.quote_no}${q.customer ? ` (${q.customer})` : ''} ? ลบแล้วกู้คืนไม่ได้`)) return
-    try {
-      await deleteQuote(q.id)
-      if (q.id === quoteId) setQuoteId(null)
-      setSaved((xs) => xs.filter((x) => x.id !== q.id))
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-
-  const shareLine = () => {
-    const text = [
-      `${kind.th} ${doc.no}${doc.customer.name ? ` — ${doc.customer.name}` : ''}`,
-      ...doc.lines.map((l, i) => `${i + 1}. ${l.title} × ${l.qty} ${l.unit} = ${money(lineNet(l))} บาท`),
-      t.discount ? `ส่วนลด −${money(t.discount)} บาท` : '',
-      `ยอดรวมทั้งสิ้น ${money(t.grand)} บาท (รวมภาษีมูลค่าเพิ่ม 7% ${money(t.vat)} บาท)`,
-      t.wht ? `หัก ณ ที่จ่าย 3% −${money(t.wht)} บาท · ยอดชำระ ${money(t.payable)} บาท` : '',
-      company.name ? `\n${company.name}${company.phone ? ` โทร ${company.phone}` : ''}` : '',
-    ]
-      .filter(Boolean)
-      .join('\n')
-    window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
   }
 
   const onImage = (key: 'logo' | 'signature', file: File | undefined) => {
@@ -251,16 +269,20 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
   }
 
   const c = doc.customer
-  const setCust = (p: Partial<QuoteDoc['customer']>) => setDoc((d) => ({ ...d, customer: { ...d.customer, ...p } }))
+  const setCust = (p: Partial<QuoteDoc['customer']>) => { custTouched.current = true; setDoc((d) => ({ ...d, customer: { ...d.customer, ...p } })) }
+  const pickCustomer = (x: CustomerRec) => { custTouched.current = false; setDoc((d) => ({ ...d, customer: customerOf(x), customerId: x.id })) }
+  const unlinkCustomer = () => { custTouched.current = false; setDoc((d) => ({ ...d, customer: { ...emptyCustomer }, customerId: '' })) }
+  const nameMatch = !linked && c.name.trim() ? sameName(customers, c.name) : undefined
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#e9eef5]">
-      {/* ── Editor ── */}
-      <section className="no-print mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col bg-white shadow-2xl shadow-navy-900/10 lg:my-6 lg:rounded-3xl">
+    <div className="no-print fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#e9eef5]">
+      <section className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col bg-white shadow-2xl shadow-navy-900/10 lg:my-6 lg:rounded-3xl">
         <div className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-6 lg:pt-6">
           <div>
-            <h2 className="text-xl font-bold text-navy-900 sm:text-2xl">{kind.th}</h2>
-            <p className="mt-1 hidden text-sm text-slate-500 sm:block">กรอกข้อมูลลูกค้า ปรับรายการ ส่วนลด แล้วกดดูตัวอย่างหรือพิมพ์ได้เลย ไม่ต้องบันทึกก่อน</p>
+            <h2 className="text-xl font-bold text-navy-900 sm:text-2xl">{editing ? `แก้ไข${kind.th}` : `สร้าง${kind.th}`}</h2>
+            <p className="mt-1 hidden text-sm text-slate-500 sm:block">
+              {editing ? 'แก้แล้วกด “บันทึกการแก้ไข”' : `กรอกข้อมูลลูกค้า ปรับรายการ ส่วนลด แล้วกด “สร้าง${kind.th}” — ระบบจะออกเลขที่ให้`}
+            </p>
           </div>
           <button onClick={() => setPreview(true)} className="ml-auto flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-navy-800 ring-1 ring-slate-200 hover:bg-slate-50">
             <Eye size={16} /> ดูตัวอย่าง
@@ -269,46 +291,64 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 lg:py-5">
-          {companyLoaded && !company.name && (
+          {companyLoaded && !co.shared && !company.name && (
             <div className="flex items-center gap-3 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
               <Building2 size={18} className="shrink-0" />
               <span className="flex-1">ยังไม่ได้ใส่ข้อมูลบริษัท — ชื่อร้าน โลโก้ ที่อยู่ และบัญชีธนาคารจะยังไม่ขึ้นบนเอกสาร</span>
               <button onClick={openCompany} className="shrink-0 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700">กรอกตอนนี้</button>
             </div>
           )}
-          {/* document type */}
-          <div>
+          {/* document type (only before it is created) */}
+          {!editing && (
             <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
               {(Object.keys(DOC_KINDS) as DocKind[]).map((k) => (
-                <button key={k} onClick={() => convertTo(k)}
+                <button key={k} onClick={() => switchKind(k)}
                   className={`rounded-lg px-2 py-2 leading-tight ${doc.kind === k ? 'bg-white text-navy-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
                   {DOC_KINDS[k].th}
                 </button>
               ))}
             </div>
-            <p className="mt-1.5 px-1 text-xs text-slate-500">
-              {doc.lines.length ? 'กดเปลี่ยนประเภท = สร้างเอกสารใหม่จากรายการนี้ (เลขที่ใหม่ อ้างอิงเลขเดิม) ใบเดิมที่บันทึกไว้ยังอยู่' : 'เลือกประเภทเอกสารก่อนเพิ่มรายการ'}
-            </p>
-          </div>
+          )}
           {/* doc bar */}
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <input value={doc.no} onChange={(e) => patch({ no: e.target.value })} aria-label="เลขที่เอกสาร"
-              className="w-40 rounded-md bg-navy-50 px-2 py-1 font-semibold text-navy-800 outline-none focus:ring-2 focus:ring-navy-200" />
-            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${quoteId ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
-              {quoteId ? 'บันทึกในระบบแล้ว' : 'ยังไม่ได้บันทึก'}
+            <span aria-label="เลขที่เอกสาร" title={editing ? 'เลขที่ออกโดยระบบ แก้ไม่ได้' : 'ระบบออกเลขที่จริงให้ตอนกดสร้าง (รันต่อจากใบล่าสุดของเดือน ไม่ซ้ำ)'}
+              className="rounded-md bg-navy-50 px-2 py-1 font-semibold text-navy-800">
+              {docNo}{!editing && <span className="ml-1 font-normal text-slate-500">(ออกให้ตอนสร้าง)</span>}
             </span>
-            {quoteId && doc.kind === 'quotation' && shownStatus(doc) !== 'draft' && (
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${editing ? 'bg-sky-50 text-sky-700' : 'bg-amber-50 text-amber-700'}`}>
+              {editing ? 'กำลังแก้ไข' : 'ยังไม่ได้สร้าง'}
+            </span>
+            {editing && doc.kind === 'quotation' && shownStatus(doc) !== 'draft' && (
               <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS[shownStatus(doc)].cls}`}>{STATUS[shownStatus(doc)].th}</span>
             )}
-            <button onClick={() => setShowSaved((v) => !v)} className="ml-auto flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold text-navy-700 hover:bg-navy-50">
-              <FolderOpen size={15} /> ที่บันทึกไว้ ({saved.length})
-            </button>
+            {doc.refNo && <span className="text-xs text-slate-500">อ้างอิง {doc.refNo}</span>}
           </div>
-          {showSaved && <SavedList saved={saved} currentId={quoteId} onOpen={openSaved} onCopy={copySaved} onDelete={removeSaved} />}
-          {error && <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200">บันทึก/โหลดไม่สำเร็จ: {error}</div>}
+          {error && <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200">บันทึกไม่สำเร็จ: {error}</div>}
 
           {/* customer */}
           <Section icon={<User size={16} />} title="ลูกค้า" defaultOpen subtitle={c.name || 'ยังไม่ได้ระบุ'}>
+            <div className="mb-3">
+              {linked ? (
+                <div className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-200">
+                  <UserCheck size={16} className="shrink-0" />
+                  <span className="min-w-0 flex-1">ลูกค้าในรายชื่อ: <b>{linked.name}</b>
+                    <span className="block text-xs text-emerald-700">แก้ข้อมูลด้านล่างได้ — รายชื่อลูกค้าจะอัปเดตตามเมื่อกดบันทึก</span>
+                  </span>
+                  <button onClick={unlinkCustomer} className="rounded-lg px-2.5 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-300 hover:bg-emerald-100">เลือกลูกค้าอื่น</button>
+                </div>
+              ) : (
+                <>
+                  <CustomerPicker customers={customers} onPick={pickCustomer} onNew={(name) => setCust({ ...emptyCustomer, name })} />
+                  {c.name.trim() && (
+                    <p className="mt-1.5 text-xs text-slate-500">
+                      {nameMatch
+                        ? <>ชื่อนี้มีในรายชื่อแล้ว — <button onClick={() => pickCustomer(nameMatch)} className="font-semibold text-navy-700 underline">ใช้ข้อมูลของ “{nameMatch.name}”</button> หรือจะเชื่อมให้เองตอนบันทึก</>
+                        : <>ลูกค้าใหม่ — จะเพิ่มเข้ารายชื่อลูกค้าให้เมื่อกด “{editing ? 'บันทึกการแก้ไข' : `สร้าง${kind.th}`}”</>}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <F label="ชื่อลูกค้า / บริษัท" className="sm:col-span-2"><input value={c.name} onChange={(e) => setCust({ name: e.target.value })} placeholder="เช่น บริษัท ตัวอย่าง จำกัด" className={field} /></F>
               <F label="ที่อยู่" className="sm:col-span-2"><textarea value={c.address} onChange={(e) => setCust({ address: e.target.value })} rows={2} className={field} /></F>
@@ -322,13 +362,13 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
           </Section>
 
           {/* pricing */}
-          <PricingSection pricing={pricing} setP={setP} />
+          {showCost && <PricingSection pricing={pricing} setP={setP} />}
 
           {/* lines */}
           <div>
             <div className="mb-2 flex items-baseline justify-between">
               <h3 className="font-bold text-navy-900">รายการ <span className="text-sm font-normal text-slate-400">({doc.lines.length})</span></h3>
-              <button onClick={onClose} className="flex items-center gap-1 text-sm font-semibold text-navy-700 hover:underline"><Search size={14} /> เลือกจากแคตตาล็อก</button>
+              {onPickCatalog && <button onClick={onPickCatalog} className="flex items-center gap-1 text-sm font-semibold text-navy-700 hover:underline"><Search size={14} /> เลือกจากแคตตาล็อก</button>}
             </div>
             {outdated > 0 && (
               <div className="mb-2.5 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">
@@ -343,7 +383,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
             )}
             <ul className="space-y-2.5">
               {doc.lines.map((l, i) => (
-                <LineEditor key={l.key} line={l} index={i} last={i === doc.lines.length - 1} cost={lineCost(l, pricing)}
+                <LineEditor key={l.key} line={l} index={i} last={i === doc.lines.length - 1} cost={showCost ? lineCost(l, pricing) : null}
                   onChange={(p) => setLine(l.key, p)} onRemove={() => removeLine(l.key)} onDuplicate={() => duplicateLine(l.key)} onMove={(d) => moveLine(l.key, d)} />
               ))}
             </ul>
@@ -419,7 +459,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
               {t.wht > 0 && <div className="flex justify-between font-bold text-navy-900"><span>ยอดชำระ</span><span>{money(t.payable)}</span></div>}
               <div className="text-right text-xs text-slate-500">({bahtText(t.grand)})</div>
             </div>
-            {doc.lines.length > 0 && (
+            {showCost && doc.lines.length > 0 && (
               <div className={`rounded-xl px-3.5 py-3 text-white ${pf.profit < 0 ? 'bg-rose-700' : 'bg-navy-900'}`}>
                 <div className="flex items-baseline justify-between text-[11px] text-navy-200">
                   <span className="font-semibold uppercase tracking-wider">กำไรของคุณ</span>
@@ -487,8 +527,8 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
             </div>
           </Section>
 
-          {/* company */}
-          <Section id="sec-company" icon={<Building2 size={16} />} title="ข้อมูลบริษัทผู้ออกเอกสาร" subtitle={company.name || 'ยังไม่ได้ตั้งค่า — กรอกครั้งเดียว ใช้ทุกใบ'}>
+          {/* company (sales use the details the admin set) */}
+          {!co.shared && <Section id="sec-company" icon={<Building2 size={16} />} title="ข้อมูลบริษัทผู้ออกเอกสาร" subtitle={company.name || 'ยังไม่ได้ตั้งค่า — กรอกครั้งเดียว ใช้ทุกใบ'}>
             <div className="grid gap-3 sm:grid-cols-2" onBlur={() => persistCompany()}>
               <div className="flex items-center gap-3 sm:col-span-2">
                 <label className="flex h-20 w-36 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400 hover:border-navy-300">
@@ -518,7 +558,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
                   placeholder={'โปรดโอนเงินเข้าบัญชี ชื่อบัญชี (ชื่อบริษัท)\nธนาคาร ... สาขา ... เลขที่บัญชี ...'} className={field} />
               </F>
             </div>
-          </Section>
+          </Section>}
         </div>
 
         <div className="flex items-baseline justify-between border-t border-slate-200 px-4 pt-2.5 text-sm sm:px-6">
@@ -526,38 +566,110 @@ export function QuotePanel({ open, onClose, doc, setDoc, quoteId, setQuoteId }: 
           <span className="text-lg font-bold text-navy-900 tabular">{money(t.grand)}</span>
         </div>
         <div className="flex gap-2 px-4 pb-3 pt-2 sm:px-6">
-          <button onClick={newQuote} title={`${kind.th}ใหม่`} className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">
-            <FilePlus2 size={15} /> <span className="hidden sm:inline">ใบใหม่</span>
-          </button>
-          <button onClick={save} disabled={!doc.lines.length || status === 'saving'} className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-navy-800 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40">
-            {status === 'saving' ? <Loader2 size={15} className="animate-spin" /> : status === 'saved' ? <Check size={15} className="text-emerald-600" /> : <Save size={15} />}
-            {status === 'saved' ? 'บันทึกแล้ว' : 'บันทึก'}
-          </button>
-          <button onClick={() => setPreview(true)} className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-navy-800 ring-1 ring-slate-200 hover:bg-slate-50">
-            <Eye size={15} /> <span className="hidden sm:inline">ดูตัวอย่าง</span>
-          </button>
-          <button onClick={shareLine} disabled={!doc.lines.length} className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-navy-800 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40">
-            <Share2 size={15} /> LINE
-          </button>
-          <button onClick={() => window.print()} disabled={!doc.lines.length} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy-800 px-4 py-3 text-sm font-semibold text-white hover:bg-navy-900 disabled:opacity-40">
-            <Printer size={16} /> พิมพ์ / PDF
+          {editing ? (
+            <button onClick={onClose} className="rounded-xl px-4 py-3 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">ยกเลิกการแก้ไข</button>
+          ) : (
+            <button onClick={clearDoc} title="ล้างรายการในใบนี้" className="flex items-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">
+              <Trash2 size={15} /> <span className="hidden sm:inline">ล้างใบนี้</span>
+            </button>
+          )}
+          <button onClick={save} disabled={!doc.lines.length || status === 'saving'}
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy-800 px-4 py-3 text-sm font-semibold text-white hover:bg-navy-900 disabled:opacity-40">
+            {status === 'saving' ? <Loader2 size={16} className="animate-spin" /> : editing ? <Save size={16} /> : <FilePlus2 size={16} />}
+            {editing ? 'บันทึกการแก้ไข' : `สร้าง${kind.th}`}
           </button>
         </div>
       </section>
 
-      {/* ── A4 preview overlay; the papers are always rendered so “พิมพ์” works without opening it ── */}
-      <div className={preview ? 'fixed inset-0 z-[60] flex flex-col bg-slate-900/70 backdrop-blur-sm' : 'hidden print:block'}>
-        <div className="no-print flex items-center gap-2 bg-white px-4 py-2.5 shadow-sm">
-          <div className="mr-auto font-bold text-navy-900">ตัวอย่าง {kind.th} <span className="font-normal text-slate-500">{doc.no}</span></div>
-          <button onClick={() => window.print()} className="flex items-center gap-2 rounded-xl bg-navy-800 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-900">
-            <Printer size={16} /> พิมพ์ / PDF
-          </button>
-          <button onClick={() => setPreview(false)} aria-label="ปิดตัวอย่าง" className="rounded-full p-2 text-slate-500 ring-1 ring-slate-200 hover:text-slate-900"><X size={18} /></button>
-        </div>
-        <div className="flex-1 overflow-auto p-4 sm:p-8 print:overflow-visible print:p-0" onClick={(e) => e.target === e.currentTarget && setPreview(false)}>
-          <div className="print-area flex flex-col items-start gap-6 sm:items-center print:block">
-            {(doc.copies ? ['ต้นฉบับ', 'สำเนา'] : ['']).map((copy) => <QuotePaper key={copy} doc={doc} company={{ ...company, signature }} copy={copy} />)}
+      {/* preview while creating / editing — printing and LINE come after it is created */}
+      {preview && (
+        <div className="fixed inset-0 z-[60] flex flex-col bg-slate-900/70 backdrop-blur-sm">
+          <div className="flex flex-wrap items-center gap-2 bg-white px-4 py-2.5 shadow-sm">
+            <div className="mr-auto min-w-0">
+              <div className="font-bold text-navy-900">ตัวอย่าง{kind.th} <span className="font-normal text-slate-500">{docNo}</span></div>
+              <div className="text-xs text-slate-500">{editing ? 'ยังไม่ได้บันทึกการแก้ไข' : `ยังไม่ได้สร้าง — เลขที่จริงออกให้ตอนกด “สร้าง${kind.th}”`}</div>
+            </div>
+            <button onClick={() => setPreview(false)} className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">กลับไปแก้ไข</button>
+            <button onClick={() => { setPreview(false); save() }} disabled={!doc.lines.length || status === 'saving'}
+              className="flex items-center gap-2 rounded-xl bg-navy-800 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-900 disabled:opacity-40">
+              {editing ? <Save size={16} /> : <FilePlus2 size={16} />} {editing ? 'บันทึกการแก้ไข' : `สร้าง${kind.th}`}
+            </button>
           </div>
+          <div className="flex-1 overflow-auto p-4 sm:p-8" onClick={(e) => e.target === e.currentTarget && setPreview(false)}>
+            <div className="flex flex-col items-start gap-6 sm:items-center" onClick={(e) => e.target === e.currentTarget && setPreview(false)}>
+              {(doc.copies ? ['ต้นฉบับ', 'สำเนา'] : ['']).map((copy) => <QuotePaper key={copy} doc={{ ...doc, no: docNo }} company={{ ...company, signature: co.signature }} copy={copy} />)}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** A created document: the A4 paper with edit / LINE / print and, for quotations, receipt and cancel. */
+export function DocView({ doc, co, onClose, onEdit, onReceipt, onCancel }: {
+  doc: QuoteDoc
+  co: CompanyState
+  onClose: () => void
+  onEdit: () => void
+  onReceipt?: () => void
+  onCancel?: () => void
+}) {
+  const { company, signature } = co
+  const kind = DOC_KINDS[doc.kind]
+  const t = totals(doc)
+  const st = shownStatus(doc)
+  useEffect(() => {
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = ''
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [onClose])
+
+  const shareLine = () => {
+    const text = [
+      `${kind.th} ${doc.no}${doc.customer.name ? ` — ${doc.customer.name}` : ''}`,
+      ...doc.lines.map((l, i) => `${i + 1}. ${l.title} × ${l.qty} ${l.unit} = ${money(lineNet(l))} บาท`),
+      t.discount ? `ส่วนลด −${money(t.discount)} บาท` : '',
+      `ยอดรวมทั้งสิ้น ${money(t.grand)} บาท (รวมภาษีมูลค่าเพิ่ม 7% ${money(t.vat)} บาท)`,
+      t.wht ? `หัก ณ ที่จ่าย 3% −${money(t.wht)} บาท · ยอดชำระ ${money(t.payable)} บาท` : '',
+      company.name ? `\n${company.name}${company.phone ? ` โทร ${company.phone}` : ''}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+    window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
+  }
+  const btn = 'flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold ring-1 ring-slate-200 hover:bg-slate-50'
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#e9eef5]">
+      <div className="no-print flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+        <button onClick={onClose} aria-label="ปิด" className="rounded-full p-2 text-slate-500 ring-1 ring-slate-200 hover:text-slate-900"><X size={18} /></button>
+        <div className="mr-auto min-w-0">
+          <div className="flex items-center gap-2 font-bold text-navy-900">
+            {kind.th} {doc.no}
+            {doc.kind === 'quotation' && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS[st].cls}`}>{STATUS[st].th}</span>}
+          </div>
+          <div className="truncate text-xs text-slate-500">{doc.customer.name || 'ไม่ระบุลูกค้า'} · {money(t.grand)} บาท{doc.refNo ? ` · อ้างอิง ${doc.refNo}` : ''}</div>
+        </div>
+        {onCancel && <button onClick={onCancel} className={`${btn} text-rose-600`}><Ban size={15} /> <span className="hidden sm:inline">ยกเลิกใบนี้</span></button>}
+        <button onClick={onEdit} className={`${btn} text-navy-800`}><Pencil size={15} /> แก้ไข</button>
+        <button onClick={shareLine} className={`${btn} text-navy-800`}><Share2 size={15} /> LINE</button>
+        {onReceipt && (
+          <button onClick={onReceipt} className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+            <ReceiptText size={15} /> ออกใบเสร็จ
+          </button>
+        )}
+        <button onClick={() => window.print()} className="flex items-center gap-2 rounded-xl bg-navy-800 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-900">
+          <Printer size={16} /> พิมพ์ / PDF
+        </button>
+      </div>
+      <div className="flex-1 overflow-auto p-4 sm:p-8 print:overflow-visible print:p-0">
+        <div className="print-area flex flex-col items-start gap-6 sm:items-center print:block">
+          {(doc.copies ? ['ต้นฉบับ', 'สำเนา'] : ['']).map((copy) => <QuotePaper key={copy} doc={doc} company={{ ...company, signature }} copy={copy} />)}
         </div>
       </div>
     </div>
@@ -601,13 +713,13 @@ function Section({ id, icon, title, subtitle, defaultOpen, children }: { id?: st
 }
 
 function LineEditor({ line: l, index, last, cost, onChange, onRemove, onDuplicate, onMove }: {
-  line: QuoteLine; index: number; last: boolean; cost: number
+  line: QuoteLine; index: number; last: boolean; cost: number | null
   onChange: (p: Partial<QuoteLine>) => void; onRemove: () => void; onDuplicate: () => void; onMove: (d: -1 | 1) => void
 }) {
   const icon = 'rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30'
   const small = 'w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right text-sm tabular outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100'
   // profit per unit before VAT, after this line's discount
-  const unitProfit = l.qty ? exVat(lineNet(l) / l.qty) - cost : 0
+  const unitProfit = l.qty && cost != null ? exVat(lineNet(l) / l.qty) - cost : 0
   return (
     <li className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
       <div className="flex items-start gap-2">
@@ -631,7 +743,7 @@ function LineEditor({ line: l, index, last, cost, onChange, onRemove, onDuplicat
         <LineDiscountField line={l} onChange={onChange} />
       </div>
       <div className="mt-2 flex items-center gap-1 pl-7">
-        {l.list != null ? (
+        {cost == null ? null : l.list != null ? (
           <span className={`text-[11px] ${unitProfit < 0 ? 'font-semibold text-rose-600' : 'text-slate-400'}`}>
             ทุน {money(cost)} (ก่อน VAT) · {unitProfit < 0 ? `ขาดทุน ${money(-unitProfit)}` : `กำไร ${money(unitProfit)}`}/หน่วย
           </span>
@@ -700,7 +812,7 @@ function PricingSection({ pricing: p, setP }: { pricing: Pricing; setP: (p: Part
   ] as const
   return (
     <Section icon={<Wrench size={16} />} title="ตั้งราคา / ทุน"
-      subtitle={`${p.mode === 'incl' ? 'ราคาแฟ้มรวม VAT' : 'ราคาแฟ้ม + VAT'} · ทุน dealer −${p.dealer}%${p.ship ? ` · ค่าส่ง ${money(p.ship)}/เครื่อง` : ''}${p.markup ? ` · กำไรเพิ่ม ${p.markup}%` : ''}`}>
+      subtitle={`${p.mode === 'incl' ? 'ราคาแฟ้มรวม VAT' : 'ราคาแฟ้ม + VAT'} · ทุน dealer −${p.dealer}%${Object.keys(p.prices ?? {}).length ? ` (กรอกเอง ${Object.keys(p.prices ?? {}).length} รุ่น)` : ''}${p.ship ? ` · ค่าส่ง ${money(p.ship)}/เครื่อง` : ''}${p.markup ? ` · กำไรเพิ่ม ${p.markup}%` : ''}`}>
       <div className="space-y-3 text-sm">
         <div className="grid gap-2 sm:grid-cols-2">
           {modes.map((m) => (
@@ -712,7 +824,7 @@ function PricingSection({ pricing: p, setP }: { pricing: Pricing; setP: (p: Part
           ))}
         </div>
         <div className="grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
-          <label className="flex items-center justify-between gap-2 text-slate-600">ส่วนลด dealer จากราคาแฟ้ม<span className="flex items-center gap-1">{numIn(p.dealer, (n) => setP({ dealer: Math.min(n, 99) }), 'ส่วนลด dealer')}%</span></label>
+          <label className="flex items-center justify-between gap-2 text-slate-600"><span>ส่วนลด dealer จากราคาแฟ้ม<span className="block text-[11px] font-normal text-slate-400">ใช้กับรุ่นที่ยังไม่ได้กรอกในหน้า “ราคาทุน”</span></span><span className="flex items-center gap-1">{numIn(p.dealer, (n) => setP({ dealer: Math.min(n, 99) }), 'ส่วนลด dealer')}%</span></label>
           <label className="flex items-center justify-between gap-2 text-slate-600">กำไรเพิ่ม<span className="flex items-center gap-1">{numIn(p.markup, (n) => setP({ markup: n }), 'กำไรเพิ่ม')}%</span></label>
           <label className="flex items-center justify-between gap-2 text-slate-600">ค่าขนส่งต่อเครื่อง<span className="flex items-center gap-1">{numIn(p.ship, (n) => setP({ ship: n }), 'ค่าขนส่งต่อเครื่อง', 'w-24')}บาท</span></label>
           <label className="flex cursor-pointer items-center gap-2 text-slate-600">
@@ -727,38 +839,6 @@ function PricingSection({ pricing: p, setP }: { pricing: Pricing; setP: (p: Part
         <p className="text-[11px] text-slate-400">ค่าขนส่งบวกเข้าราคาแอร์ให้ลูกค้า (ไม่แยกบรรทัด) และไม่คิดกับอุปกรณ์เสริม · ตั้งค่านี้เก็บในเครื่องนี้ · ใช้กับรายการที่เพิ่มใหม่ ส่วนรายการเดิมกด “อัปเดตราคา”</p>
       </div>
     </Section>
-  )
-}
-
-function SavedList({ saved, currentId, onOpen, onCopy, onDelete }: {
-  saved: SavedQuote[]; currentId: string | null; onOpen: (q: SavedQuote) => void; onCopy: (q: SavedQuote) => void; onDelete: (q: SavedQuote) => void
-}) {
-  const [q, setQ] = useState('')
-  const shown = useMemo(() => saved.filter((s) => `${s.quote_no} ${s.customer}`.toLowerCase().includes(q.toLowerCase())), [saved, q])
-  return (
-    <div className="rounded-xl bg-slate-50 ring-1 ring-slate-200">
-      <div className="border-b border-slate-200 p-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาเลขที่หรือชื่อลูกค้า" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-navy-500" />
-      </div>
-      <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
-        {shown.length === 0 && <div className="p-4 text-center text-sm text-slate-500">ไม่มีเอกสารที่บันทึกไว้</div>}
-        {shown.map((s) => (
-          <div key={s.id} className={`flex items-center gap-2 px-3 py-2.5 ${s.id === currentId ? 'bg-amber-50' : ''}`}>
-            <button onClick={() => onOpen(s)} className="min-w-0 flex-1 text-left">
-              <div className="truncate text-sm font-semibold text-slate-800">
-                <span className="mr-1.5 rounded bg-navy-50 px-1.5 py-0.5 text-[11px] text-navy-700">{DOC_KINDS[s.doc.kind].short}</span>
-                {s.quote_no} · {s.customer || 'ไม่ระบุลูกค้า'}
-              </div>
-              <div className="text-xs text-slate-500">
-                {new Date(s.updated_at).toLocaleDateString('th-TH', { dateStyle: 'medium' })} · {s.doc.lines.length} รายการ · {baht(s.total)}
-              </div>
-            </button>
-            <button onClick={() => onCopy(s)} title="คัดลอกเป็นใบใหม่" aria-label={`คัดลอก ${s.quote_no}`} className="p-1 text-slate-400 hover:text-navy-700"><Copy size={15} /></button>
-            <button onClick={() => onDelete(s)} aria-label={`ลบ ${s.quote_no}`} className="p-1 text-slate-300 hover:text-rose-600"><Trash2 size={15} /></button>
-          </div>
-        ))}
-      </div>
-    </div>
   )
 }
 

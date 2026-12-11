@@ -36,9 +36,12 @@ const todayIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/** QT-256912-0001 — BE year + month, running number among `existing`. */
-export function nextQuoteNo(existing: string[], kind: DocKind = 'quotation') {
-  const d = new Date()
+/**
+ * QT-256912-0001 — BE year + month of the document date, running number among `existing`.
+ * Only a preview: the database issues the real number when the document is first saved.
+ */
+export function nextQuoteNo(existing: string[], kind: DocKind = 'quotation', date = todayIso()) {
+  const d = new Date(`${date}T00:00:00`)
   const prefix = `${DOC_KINDS[kind].prefix}-${d.getFullYear() + 543}${String(d.getMonth() + 1).padStart(2, '0')}-`
   const max = existing
     .filter((n) => n.startsWith(prefix))
@@ -49,7 +52,7 @@ export function nextQuoteNo(existing: string[], kind: DocKind = 'quotation') {
 }
 
 export function newDoc(no: string, notes = '', kind: DocKind = 'quotation'): QuoteDoc {
-  return { kind, no, refNo: '', copies: kind !== 'quotation', paidBy: kind === 'receipt' ? PAID_BY[0] : '', date: todayIso(), validDays: kind === 'invoice' ? 0 : 30, customer: { ...emptyCustomer }, lines: [], discount: 0, discountType: 'percent', withholding: false, productNotes: false, notes, autoNotes: [], vatIncluded: true, signed: true, seller: '', status: 'draft', sourceId: '' }
+  return { kind, no, refNo: '', copies: kind !== 'quotation', paidBy: kind === 'receipt' ? PAID_BY[0] : '', date: todayIso(), validDays: kind === 'invoice' ? 0 : 30, customer: { ...emptyCustomer }, lines: [], discount: 0, discountType: 'percent', withholding: false, productNotes: false, notes, autoNotes: [], vatIncluded: true, signed: true, seller: '', status: 'draft', sourceId: '', customerId: '' }
 }
 
 /** Accepts lines saved by older versions ({label, desc, model, price, qty}). */
@@ -170,6 +173,8 @@ export interface Pricing {
   ship: number
   /** the shipping company issues a tax invoice (its VAT is claimable) */
   shipVat: boolean
+  /** recorded dealer prices incl. VAT by catalog item key; models without one use `dealer` % */
+  prices?: Record<string, number>
 }
 export const defaultPricing: Pricing = { mode: 'incl', markup: 0, dealer: 14.5, ship: 0, shipVat: true }
 
@@ -179,10 +184,15 @@ export const shipCost = (p: Pricing) => (p.shipVat ? exVat(p.ship) : p.ship)
 export const sellPrice = (list: number, p: Pricing) =>
   r2(withMarkup(p.mode === 'incl' ? list : (list * (100 + VAT_RATE)) / 100, p.markup) + (shipCost(p) * (100 + VAT_RATE)) / 100)
 /** What one unit really costs, before VAT: dealer price + shipping. */
-export const unitCost = (list: number, p: Pricing) => r2(exVat(list * (1 - p.dealer / 100)) + shipCost(p))
+/** What STAR-AIRE charges for one unit incl. VAT: the recorded dealer price, else catalog − dealer %. */
+export const dealerPrice = (list: number, p: Pricing, ref?: string) => {
+  const own = ref ? p.prices?.[ref] : undefined
+  return own != null && own > 0 ? own : r2(list * (1 - p.dealer / 100))
+}
+export const unitCost = (list: number, p: Pricing, ref?: string) => r2(exVat(dealerPrice(list, p, ref)) + shipCost(p))
 /** VAT paid on one unit that can be claimed back. */
-export const unitInputVat = (list: number, p: Pricing) => {
-  const dealer = r2(list * (1 - p.dealer / 100))
+export const unitInputVat = (list: number, p: Pricing, ref?: string) => {
+  const dealer = dealerPrice(list, p, ref)
   return r2(dealer - exVat(dealer) + (p.shipVat ? p.ship - exVat(p.ship) : 0))
 }
 /** Shipping is per air-conditioner; accessories travel with it. */
@@ -190,13 +200,13 @@ export const pricingFor = (l: Pick<QuoteLine, 'seriesId'>, p: Pricing): Pricing 
 /** Selling price of a catalog line under the current pricing (null for own lines). */
 export const lineSellPrice = (l: QuoteLine, p: Pricing) => (l.list != null ? sellPrice(l.list, pricingFor(l, p)) : null)
 /** Cost of a line before VAT: catalog lines from the pricing, own lines from what was typed. */
-export const lineCost = (l: QuoteLine, p: Pricing) => (l.list != null ? unitCost(l.list, pricingFor(l, p)) : (l.cost ?? 0))
+export const lineCost = (l: QuoteLine, p: Pricing) => (l.list != null ? unitCost(l.list, pricingFor(l, p), l.ref) : (l.cost ?? 0))
 
 /** Profit and VAT to pay for a document — shown to the seller only. */
 export function profitOf(doc: QuoteDoc, p: Pricing) {
   const t = totals(doc)
   const cost = r2(doc.lines.reduce((a, l) => a + lineCost(l, p) * l.qty, 0))
-  const inputVat = r2(doc.lines.reduce((a, l) => a + (l.list != null ? unitInputVat(l.list, pricingFor(l, p)) * l.qty : 0), 0))
+  const inputVat = r2(doc.lines.reduce((a, l) => a + (l.list != null ? unitInputVat(l.list, pricingFor(l, p), l.ref) * l.qty : 0), 0))
   const profit = r2(t.preVat - cost)
   return { cost, profit, pct: cost ? r2((profit / cost) * 100) : 0, inputVat, vatToPay: r2(t.vat - inputVat), missingCost: doc.lines.some((l) => l.list == null && !l.cost) }
 }
@@ -400,7 +410,7 @@ export function receiptFrom(q: QuoteDoc, no: string, sourceId: string): QuoteDoc
   return {
     ...newDoc(no, '', 'receipt'),
     customer: q.customer, lines: q.lines, discount: q.discount, discountType: q.discountType, withholding: q.withholding,
-    seller: q.seller, signed: q.signed, refNo: q.no, sourceId,
+    seller: q.seller, signed: q.signed, refNo: q.no, sourceId, customerId: q.customerId,
   }
 }
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Loader2, Shield, ShieldOff, UserX, X } from 'lucide-react'
+import { BadgeDollarSign, Check, Loader2, Shield, ShieldOff, UserX, Wrench, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import { listMembers, updateMember } from '../db'
 import type { Member } from '../types'
@@ -50,7 +50,7 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
   }, [open, onClose])
   if (!open) return null
 
-  const act = async (m: Member, patch: Partial<Pick<Member, 'status' | 'role'>>, confirmText?: string) => {
+  const act = async (m: Member, patch: Partial<Pick<Member, 'status' | 'role' | 'is_sale' | 'is_partner'>>, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return
     setBusy(m.user_id)
     setError(null)
@@ -75,7 +75,7 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
           <div>
             <div className="text-xs font-semibold uppercase tracking-[0.2em] text-star">Admin</div>
             <h2 className="mt-1 text-2xl font-bold text-navy-900">จัดการสมาชิก</h2>
-            <p className="mt-1 text-sm text-slate-500">ผู้สมัครใหม่จะเข้าใช้งานได้หลังจากคุณกดอนุมัติ</p>
+            <p className="mt-1 text-sm text-slate-500">ผู้สมัครใหม่จะเข้าใช้งานได้หลังจากคุณกดอนุมัติ · กำหนดว่าแต่ละคนเป็นเซลส์ ช่าง หรือทั้งสองอย่าง</p>
           </div>
           <button onClick={onClose} aria-label="ปิด" className="rounded-full bg-white p-2 text-slate-500 ring-1 ring-slate-200 hover:text-slate-900">
             <X size={18} />
@@ -110,6 +110,8 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
                   <div className="flex items-center gap-2 font-semibold text-slate-800">
                     {m.full_name || m.email}
                     {m.role === 'admin' && <span className="rounded bg-star/10 px-1.5 text-[11px] font-bold text-star">ADMIN</span>}
+                    {m.role !== 'admin' && m.is_sale !== false && <span className="rounded bg-navy-50 px-1.5 text-[11px] font-bold text-navy-700">เซลส์</span>}
+                    {m.is_partner && <span className="rounded bg-amber-50 px-1.5 text-[11px] font-bold text-amber-700">ช่าง</span>}
                     {self && <span className="text-xs font-normal text-slate-400">(คุณ)</span>}
                   </div>
                   <div className="truncate text-xs text-slate-500">
@@ -120,7 +122,7 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
                 {busy === m.user_id ? (
                   <Loader2 size={18} className="animate-spin text-slate-400" />
                 ) : self ? null : (
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     {m.status !== 'approved' && (
                       <button onClick={() => act(m, { status: 'approved' })} className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
                         <Check size={15} /> อนุมัติ
@@ -131,6 +133,14 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
                         className="flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50">
                         <UserX size={15} /> {m.status === 'approved' ? 'ระงับ' : 'ไม่อนุมัติ'}
                       </button>
+                    )}
+                    {m.status === 'approved' && m.role !== 'admin' && (
+                      <>
+                        <Toggle on={m.is_sale !== false} onClick={() => act(m, { is_sale: m.is_sale === false })} icon={<BadgeDollarSign size={15} />}
+                          title="เซลส์: เห็นแคตตาล็อก ออกใบเสนอราคา/ใบเสร็จ และดูแลลูกค้าของตัวเอง">เซลส์</Toggle>
+                        <Toggle on={!!m.is_partner} onClick={() => act(m, { is_partner: !m.is_partner })} icon={<Wrench size={15} />}
+                          title="ช่าง: รับงานติดตั้ง/ล้างแอร์ (หน้ารับงานกำลังจะมา)">ช่าง</Toggle>
+                      </>
                     )}
                     {m.status === 'approved' && (
                       m.role === 'admin' ? (
@@ -151,5 +161,14 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
         </ul>
       </div>
     </div>
+  )
+}
+
+function Toggle({ on, onClick, icon, title, children }: { on: boolean; onClick: () => void; icon: React.ReactNode; title: string; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} title={title} aria-pressed={on}
+      className={`flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-semibold ring-1 ${on ? 'bg-navy-800 text-white ring-navy-800 hover:bg-navy-900' : 'text-slate-500 ring-slate-200 hover:bg-slate-50'}`}>
+      {on ? <Check size={15} /> : icon} {children}
+    </button>
   )
 }

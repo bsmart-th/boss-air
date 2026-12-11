@@ -141,6 +141,18 @@ export interface QuoteDoc {
   status: DocStatus
   /** receipts/invoices: id of the saved quotation this document was issued from */
   sourceId: string
+  /** id in the customer list ('' = not linked yet; a customer is added to the list when the document is saved) */
+  customerId: string
+}
+
+/** A customer in the list (table public.customers) */
+export interface CustomerRec extends Customer {
+  id: string
+  /** the sale who looks after this customer */
+  ownerId: string | null
+  note: string
+  createdAt: string
+  updatedAt: string
 }
 
 export type DocStatus = 'draft' | 'approved' | 'cancelled'
@@ -170,6 +182,10 @@ export interface Member {
   company: string
   status: 'pending' | 'approved' | 'rejected'
   role: 'user' | 'admin'
+  /** may sell: catalog, quotations, receipts, customers (missing before migration 20261211000000) */
+  is_sale?: boolean
+  /** technician: installs / cleans air-conditioners */
+  is_partner?: boolean
   created_at: string
   reviewed_at: string | null
 }

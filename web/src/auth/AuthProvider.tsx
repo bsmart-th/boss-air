@@ -71,3 +71,11 @@ export const useIsAdmin = () => {
   const { member } = useAuth()
   return member?.role === 'admin' && member.status === 'approved'
 }
+
+/** What the signed-in member may do. `is_sale` is missing before migration 20261211000000: everyone sells. */
+export const rolesOf = (m: Member | null | undefined) => {
+  const approved = m?.status === 'approved'
+  const isAdmin = approved && m?.role === 'admin'
+  return { isAdmin, canSell: approved && (isAdmin || m?.is_sale !== false), isPartner: approved && !!m?.is_partner }
+}
+export const useRoles = () => rolesOf(useAuth().member)
