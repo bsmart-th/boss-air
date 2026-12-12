@@ -3,6 +3,7 @@ import { Clock, Loader2, LogOut, RefreshCw, ShieldX, TriangleAlert, Wrench } fro
 import { rolesOf, useAuth } from './AuthProvider'
 import { StarLogo } from '../components/ui'
 import { loadCatalog } from '../db'
+import { PartnerApp } from '../components/Jobs'
 import { setCatalog } from '../lib'
 
 export const Spinner = () => (
@@ -74,11 +75,11 @@ export function AccessGate({ children }: { children: ReactNode }) {
         กรุณาติดต่อผู้ดูแลระบบหากคิดว่าเป็นความผิดพลาด
       </Card>
     )
+  if (!canSell && rolesOf(member).isPartner) return <PartnerApp />
   if (!canSell)
     return (
-      <Card icon={<Wrench />} title="บัญชีช่าง (Partner)">
-        บัญชีนี้ตั้งเป็นช่างติดตั้ง/ล้างแอร์ หน้ารับงาน วันนัด และยอดที่จะได้รับกำลังจะเปิดใช้เร็วๆ นี้
-        <br />ถ้าต้องออกใบเสนอราคาด้วย ให้ผู้ดูแลเปิดสิทธิ์ “เซลส์” ให้ในหน้าสมาชิก
+      <Card icon={<Wrench />} title="ยังไม่ได้กำหนดสิทธิ์">
+        บัญชีนี้ยังไม่ได้เป็นทั้ง “เซลส์” และ “ช่าง” — ให้ผู้ดูแลเปิดสิทธิ์ในหน้าสมาชิก
       </Card>
     )
   if (catalogState === 'loading') return <Spinner />

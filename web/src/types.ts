@@ -151,6 +151,8 @@ export interface CustomerRec extends Customer {
   /** the sale who looks after this customer */
   ownerId: string | null
   note: string
+  /** cleaning reminder every N months (null = none); column added by migration 20261212000000 */
+  cleanEveryMonths: number | null
   createdAt: string
   updatedAt: string
 }

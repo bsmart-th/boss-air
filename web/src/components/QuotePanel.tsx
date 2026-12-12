@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { useAuth, useRoles } from '../auth/AuthProvider'
 import { loadCompany, nextDocNo, saveCompany, saveCustomer, saveQuote, setQuoteStatus } from '../db'
+import { addUnits } from '../jobs'
 import type { Company, CustomerRec, DocKind, QuoteDoc, QuoteLine } from '../types'
 import { CustomerPicker, customerOf, differs, sameName } from './Customers'
 import { baht, catalog, num, useLocalState } from '../lib'
@@ -89,7 +90,7 @@ export type CompanyState = ReturnType<typeof useCompany>
  * Document editor. Without `savedId` it is the unsaved document (built from the catalog):
  * “สร้าง…” saves it and the database issues its number. With `savedId` it edits a saved document.
  */
-export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, co, dealerPrices, showCost, onSaved, onPickCatalog, customers, onCustomersChanged, ownerId }: {
+export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, co, dealerPrices, showCost, onSaved, onPickCatalog, customers, onCustomersChanged, onUnitsChanged, ownerId }: {
   open: boolean
   onClose: () => void
   doc: QuoteDoc
@@ -107,6 +108,8 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
   /** the customer list (pick a customer instead of typing) */
   customers: CustomerRec[]
   onCustomersChanged: () => void
+  /** a new receipt adds the air-cons it sold to the customer's list */
+  onUnitsChanged?: () => void
   /** admins issuing a document for a sale (receipt of that sale's quotation): the owner of the new document */
   ownerId?: string
 }) {
@@ -205,6 +208,16 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
       const { id, no } = await saveQuote(d, t.grand, savedId, ownerId)
       // issuing a receipt from a quotation approves that quotation
       if (!savedId && doc.kind === 'receipt' && doc.sourceId) await setQuoteStatus(doc.sourceId, 'approved')
+      // the air-cons sold on a new receipt go to the customer's list (for installation / cleaning)
+      if (!savedId && d.kind === 'receipt' && d.customerId) {
+        const us = d.lines.filter((l) => l.seriesId && l.seriesId !== 'acc' && l.ref).flatMap((l) => {
+          const s = catalog.series.find((x) => x.id === l.seriesId)
+          return Array.from({ length: Math.max(1, Math.min(50, Math.round(l.qty))) }, () => ({
+            customer_id: d.customerId, title: l.model || l.title, model: l.model ?? '', category: s?.category ?? '', btu: l.btu ?? null, receipt_id: id, purchased_on: d.date,
+          }))
+        })
+        await addUnits(us).then(() => onUnitsChanged?.(), () => {})
+      }
       if (d.customerId !== doc.customerId) setDoc((x) => ({ ...x, customerId: d.customerId }))
       onSaved(id, { ...d, no })
     } catch (e) {
@@ -607,13 +620,15 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
 }
 
 /** A created document: the A4 paper with edit / LINE / print and, for quotations, receipt and cancel. */
-export function DocView({ doc, co, onClose, onEdit, onReceipt, onCancel }: {
+export function DocView({ doc, co, onClose, onEdit, onReceipt, onCancel, onJob }: {
   doc: QuoteDoc
   co: CompanyState
   onClose: () => void
   onEdit: () => void
   onReceipt?: () => void
   onCancel?: () => void
+  /** receipts: create the installation job */
+  onJob?: () => void
 }) {
   const { company, signature } = co
   const kind = DOC_KINDS[doc.kind]
@@ -658,6 +673,11 @@ export function DocView({ doc, co, onClose, onEdit, onReceipt, onCancel }: {
         {onCancel && <button onClick={onCancel} className={`${btn} text-rose-600`}><Ban size={15} /> <span className="hidden sm:inline">ยกเลิกใบนี้</span></button>}
         <button onClick={onEdit} className={`${btn} text-navy-800`}><Pencil size={15} /> แก้ไข</button>
         <button onClick={shareLine} className={`${btn} text-navy-800`}><Share2 size={15} /> LINE</button>
+        {onJob && (
+          <button onClick={onJob} className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-navy-700 ring-1 ring-navy-100 hover:bg-navy-50">
+            <Wrench size={15} /> สร้างงานติดตั้ง
+          </button>
+        )}
         {onReceipt && (
           <button onClick={onReceipt} className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
             <ReceiptText size={15} /> ออกใบเสร็จ

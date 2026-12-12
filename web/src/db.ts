@@ -209,13 +209,14 @@ interface CustomerRow {
   phone: string
   email: string
   note: string
+  clean_every_months?: number | null
   created_at: string
   updated_at: string
 }
 
 const fromRow = (r: CustomerRow): CustomerRec => ({
   id: r.id, ownerId: r.owner_id, code: r.code, name: r.name, taxId: r.tax_id, branch: r.branch, address: r.address,
-  contact: r.contact, phone: r.phone, email: r.email, note: r.note, createdAt: r.created_at, updatedAt: r.updated_at,
+  contact: r.contact, phone: r.phone, email: r.email, note: r.note, cleanEveryMonths: r.clean_every_months ?? null, createdAt: r.created_at, updatedAt: r.updated_at,
 })
 
 export async function listCustomers(): Promise<CustomerRec[]> {
@@ -224,7 +225,7 @@ export async function listCustomers(): Promise<CustomerRec[]> {
   return (data as CustomerRow[]).map(fromRow)
 }
 
-export type CustomerInput = Omit<CustomerRec, 'id' | 'createdAt' | 'updatedAt' | 'ownerId'> & { ownerId?: string | null }
+export type CustomerInput = Omit<CustomerRec, 'id' | 'createdAt' | 'updatedAt' | 'ownerId' | 'cleanEveryMonths'> & { ownerId?: string | null }
 
 /** Insert (id null) or update a customer; returns the saved record. */
 export async function saveCustomer(c: CustomerInput, id: string | null): Promise<CustomerRec> {

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, FilePlus2, Loader2, Plus, RefreshCw, Search, Trash2, UserPlus, Users, X } from 'lucide-react'
+import { Check, FilePlus2, Loader2, Plus, RefreshCw, Search, Sparkles, Trash2, UserPlus, Users, Wrench, X } from 'lucide-react'
 import { deleteCustomer, listCustomers, saveCustomer, type CustomerInput, type SavedQuote } from '../db'
 import { DOC_KINDS, STATUS, money, shownStatus, thaiDate } from '../quote'
 import type { Customer, CustomerRec } from '../types'
+import { AIR_TYPES, JOB_KINDS, JOB_STATUS, cleaningDue, dayKey, deleteUnit, itemsText, saveUnit, setCleanInterval, unitLabel, whenText, type Job, type JobInput, type Unit } from '../jobs'
+import type { JobsData } from './Jobs'
 
 /* ── data ── */
 
@@ -98,7 +100,7 @@ export function CustomerPicker({ customers, onPick, onNew }: {
 const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100'
 const blank: CustomerInput = { code: '', name: '', taxId: '', branch: '', address: '', contact: '', phone: '', email: '', note: '' }
 
-export function CustomersPage({ cs, saved, isAdmin, owners, onOpenDoc, onNewQuote }: {
+export function CustomersPage({ cs, saved, isAdmin, owners, onOpenDoc, onNewQuote, jd, onNewJob, onOpenJob }: {
   cs: CustomersState
   saved: SavedQuote[]
   isAdmin: boolean
@@ -106,6 +108,10 @@ export function CustomersPage({ cs, saved, isAdmin, owners, onOpenDoc, onNewQuot
   owners: Record<string, string>
   onOpenDoc: (q: SavedQuote) => void
   onNewQuote: (c: CustomerRec) => void
+  /** service jobs and air-cons (history, cleaning reminder) */
+  jd: JobsData
+  onNewJob: (p: JobInput) => void
+  onOpenJob: (j: Job) => void
 }) {
   const [q, setQ] = useState('')
   const [owner, setOwner] = useState('')
@@ -204,6 +210,7 @@ export function CustomersPage({ cs, saved, isAdmin, owners, onOpenDoc, onNewQuot
       {edit && (
         <CustomerDrawer key={edit === 'new' ? 'new' : edit.id} c={edit === 'new' ? null : edit} docs={edit === 'new' ? [] : docsOf.get(edit.id) ?? []}
           isAdmin={isAdmin} owners={owners} onClose={() => setEdit(null)} onOpenDoc={onOpenDoc}
+          jd={jd} onNewJob={(p) => onNewJob(p)} onOpenJob={onOpenJob} onIntervalSaved={cs.reload}
           onNewQuote={(c) => { setEdit(null); onNewQuote(c) }}
           onSaved={(c) => { cs.reload(); setEdit(c) }}
           onDeleted={() => { cs.reload(); setEdit(null) }} />
@@ -212,7 +219,7 @@ export function CustomersPage({ cs, saved, isAdmin, owners, onOpenDoc, onNewQuot
   )
 }
 
-function CustomerDrawer({ c, docs, isAdmin, owners, onClose, onSaved, onDeleted, onOpenDoc, onNewQuote }: {
+function CustomerDrawer({ c, docs, isAdmin, owners, onClose, onSaved, onDeleted, onOpenDoc, onNewQuote, jd, onNewJob, onOpenJob, onIntervalSaved }: {
   c: CustomerRec | null
   docs: SavedQuote[]
   isAdmin: boolean
@@ -222,6 +229,10 @@ function CustomerDrawer({ c, docs, isAdmin, owners, onClose, onSaved, onDeleted,
   onDeleted: () => void
   onOpenDoc: (q: SavedQuote) => void
   onNewQuote: (c: CustomerRec) => void
+  jd: JobsData
+  onNewJob: (p: JobInput) => void
+  onOpenJob: (j: Job) => void
+  onIntervalSaved: () => void
 }) {
   const [f, setF] = useState<CustomerInput>(c ? { ...c } : { ...blank })
   const [busy, setBusy] = useState(false)
@@ -295,6 +306,8 @@ function CustomerDrawer({ c, docs, isAdmin, owners, onClose, onSaved, onDeleted,
           </div>
           {error && <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200">{error}</div>}
 
+          {c && <Service c={c} jd={jd} onNewJob={onNewJob} onOpenJob={onOpenJob} onIntervalSaved={onIntervalSaved} />}
+
           {c && (
             <section>
               <h3 className="mb-2 font-bold text-navy-900">เอกสาร <span className="text-sm font-normal text-slate-400">({docs.length})</span></h3>
@@ -348,5 +361,126 @@ function L({ label, className = '', children }: { label: string; className?: str
       <span className="mb-1 block text-xs font-semibold text-slate-500">{label}</span>
       {children}
     </label>
+  )
+}
+
+/* ── the customer's air-cons, cleaning reminder and service history ── */
+
+const INTERVALS = [0, 3, 4, 6, 12]
+
+function Service({ c, jd, onNewJob, onOpenJob, onIntervalSaved }: {
+  c: CustomerRec
+  jd: JobsData
+  onNewJob: (p: JobInput) => void
+  onOpenJob: (j: Job) => void
+  onIntervalSaved: () => void
+}) {
+  const units = jd.units.filter((u) => u.customer_id === c.id)
+  const jobs = jd.jobs.filter((j) => j.customer_id === c.id).sort((a, b) => (b.done_at ?? b.scheduled_at ?? b.created_at).localeCompare(a.done_at ?? a.scheduled_at ?? a.created_at))
+  const [months, setMonths] = useState<number>(c.cleanEveryMonths ?? 0)
+  const [add, setAdd] = useState<{ title: string; category: string; btu: string; location: string; installed_on: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const due = cleaningDue([{ ...c, cleanEveryMonths: months || null }], jd.jobs, jd.units, 3650)[0]
+
+  const saveMonths = async (m: number) => {
+    setMonths(m)
+    try { await setCleanInterval(c.id, m || null); onIntervalSaved() } catch (e) { setError((e as Error).message) }
+  }
+  const addUnit = async () => {
+    if (!add) return
+    try {
+      await saveUnit({ customer_id: c.id, title: add.title || 'แอร์', category: add.category, btu: Number(add.btu.replace(/,/g, '')) || null, location: add.location, installed_on: add.installed_on || null }, null)
+      setAdd(null)
+      jd.reload()
+    } catch (e) { setError((e as Error).message) }
+  }
+  const removeUnit = async (u: Unit) => {
+    if (!window.confirm(`ลบ “${unitLabel(u)}” ออกจากเครื่องของลูกค้า?`)) return
+    try { await deleteUnit(u.id); jd.reload() } catch (e) { setError((e as Error).message) }
+  }
+
+  if (jd.error) return <div className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{jd.error}</div>
+  return (
+    <>
+      <section>
+        <div className="mb-2 flex items-center gap-2">
+          <h3 className="mr-auto font-bold text-navy-900">เครื่องแอร์ของลูกค้า <span className="text-sm font-normal text-slate-400">({units.length})</span></h3>
+          <button onClick={() => onNewJob({ customer_id: c.id, kind: 'clean' })} className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-navy-700 ring-1 ring-navy-100 hover:bg-navy-50">
+            <Wrench size={13} /> สร้างงาน
+          </button>
+        </div>
+        {units.length > 0 && (
+          <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+            {units.map((u) => {
+              const last = jd.jobs.filter((j) => j.status === 'done' && j.done_at && j.items.some((i) => i.unitId === u.id)).map((j) => ({ k: j.kind, d: dayKey(j.done_at!) })).sort((a, b) => b.d.localeCompare(a.d))[0]
+              return (
+                <li key={u.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1">
+                    {unitLabel(u)}
+                    <span className="block text-xs text-slate-500">
+                      {[u.installed_on && `ติดตั้ง ${thaiDate(u.installed_on)}`, !u.installed_on && u.purchased_on && `ซื้อ ${thaiDate(u.purchased_on)}`, last && `${JOB_KINDS[last.k]}ล่าสุด ${thaiDate(last.d)}`].filter(Boolean).join(' · ') || '—'}
+                    </span>
+                  </span>
+                  <button onClick={() => removeUnit(u)} aria-label="ลบเครื่อง" className="rounded p-1 text-slate-300 hover:text-rose-600"><Trash2 size={14} /></button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {add ? (
+          <div className="mt-2 grid gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200 sm:grid-cols-2">
+            <input value={add.title} onChange={(e) => setAdd({ ...add, title: e.target.value })} placeholder="ชื่อ/รุ่น เช่น CM-125 FIV" className={field} />
+            <input value={add.location} onChange={(e) => setAdd({ ...add, location: e.target.value })} placeholder="ห้อง เช่น ห้องประชุมชั้น 2" className={field} />
+            <select value={add.category} onChange={(e) => setAdd({ ...add, category: e.target.value })} className={field}>
+              <option value="">ประเภทแอร์</option>
+              {Object.entries(AIR_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <input value={add.btu} onChange={(e) => setAdd({ ...add, btu: e.target.value })} inputMode="numeric" placeholder="BTU เช่น 12000" className={field} />
+            <label className="text-xs text-slate-500 sm:col-span-2">วันที่ติดตั้ง (ถ้ารู้)<input type="date" value={add.installed_on} onChange={(e) => setAdd({ ...add, installed_on: e.target.value })} className={`${field} mt-1`} /></label>
+            <div className="flex gap-2 sm:col-span-2">
+              <button onClick={addUnit} className="rounded-lg bg-navy-800 px-3 py-1.5 text-sm font-semibold text-white">เพิ่มเครื่อง</button>
+              <button onClick={() => setAdd(null)} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">ยกเลิก</button>
+            </div>
+          </div>
+        ) : (
+          <button onClick={() => setAdd({ title: '', category: 'wall', btu: '', location: '', installed_on: '' })} className="mt-1.5 flex items-center gap-1 text-sm font-semibold text-navy-700 hover:underline">
+            <Plus size={14} /> เพิ่มเครื่อง {units.length === 0 && <span className="font-normal text-slate-400">(แอร์ที่ซื้อผ่านใบเสร็จจะเข้ามาเอง)</span>}
+          </button>
+        )}
+      </section>
+
+      <section className="flex flex-wrap items-center gap-2 rounded-xl bg-sky-50 px-3 py-2.5 text-sm text-sky-900 ring-1 ring-sky-200">
+        <Sparkles size={15} />
+        <span>เตือนล้างแอร์ทุก</span>
+        <select value={months} onChange={(e) => saveMonths(Number(e.target.value))} aria-label="รอบล้างแอร์" className="rounded-lg border border-sky-300 bg-white px-2 py-1 text-sm">
+          {INTERVALS.map((m) => <option key={m} value={m}>{m ? `${m} เดือน` : 'ไม่เตือน'}</option>)}
+        </select>
+        {months > 0 && <span className="text-xs">{due ? `ครบรอบถัดไป ${thaiDate(due.due)}` : 'เริ่มนับเมื่อมีวันติดตั้งหรือล้างครั้งแรก'}</span>}
+      </section>
+      {error && <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200">{error}</div>}
+
+      <section>
+        <h3 className="mb-2 font-bold text-navy-900">ประวัติบริการ <span className="text-sm font-normal text-slate-400">({jobs.length})</span></h3>
+        {jobs.length === 0 ? (
+          <div className="rounded-xl border-2 border-dashed border-slate-200 p-5 text-center text-sm text-slate-500">ยังไม่มีงานติดตั้ง/ล้าง/ซ่อม</div>
+        ) : (
+          <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+            {jobs.map((j) => (
+              <li key={j.id}>
+                <button onClick={() => onOpenJob(j)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-slate-50">
+                  <span className="w-28 shrink-0 text-xs text-slate-500">{j.done_at ? thaiDate(dayKey(j.done_at)) : whenText(j.scheduled_at)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="font-semibold text-navy-800">{JOB_KINDS[j.kind]}</span>
+                    <span className="block truncate text-xs text-slate-400">{[itemsText(j.items), j.partner_id && jd.partnerName(j.partner_id)].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${JOB_STATUS[j.status].cls}`}>{JOB_STATUS[j.status].th}</span>
+                  <span className="w-20 shrink-0 text-right font-semibold tabular">{money(j.price)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
   )
 }

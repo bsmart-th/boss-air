@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { FileText, Info, LayoutDashboard, Wallet, LayoutGrid, List, LogOut, ReceiptText, Search, ShieldCheck, ShoppingBag, Store, Users, X, type LucideIcon } from 'lucide-react'
+import { ClipboardList, FileText, HandCoins, HardHat, Info, LayoutDashboard, Wallet, LayoutGrid, List, LogOut, ReceiptText, Search, ShieldCheck, ShoppingBag, Store, Users, X, type LucideIcon } from 'lucide-react'
 import { useAuth, useRoles } from './auth/AuthProvider'
 import type { Item, QuoteDoc, Row, Series } from './types'
 import { BTU_RANGES, baht, catalog, categoryById, items, matchItem, num, useLocalState, type Filters } from './lib'
@@ -12,14 +12,16 @@ import { AdminPanel, usePendingCount } from './components/AdminPanel'
 import { copyOf, defaultPricing, emptyCompany, newDoc, normalizeDoc, rebaseOldLines, receiptFrom, sellPrice, shownStatus, totals, uid, withProductNotes, type Pricing } from './quote'
 import { deleteQuote, listMembers, listQuotes, setQuoteStatus, type SavedQuote } from './db'
 import { CustomersPage, customerOf, useCustomers } from './components/Customers'
+import { JobEditor, JobsPage, JobsSummary, MyJobsPage, PartnersPage, useJobsData } from './components/Jobs'
+import type { Job, JobInput } from './jobs'
 import { QuotesPage, ReceiptsPage, type Filter } from './components/DocsPages'
 import type { DocKind } from './types'
 import { InfoDrawer } from './components/InfoDrawer'
 import { SeriesCard, SeriesList } from './components/ProductViews'
 
 type View = 'grid' | 'table'
-type Page = 'dashboard' | 'catalog' | 'quotes' | 'receipts' | 'customers' | 'dealer'
-const PAGES: Page[] = ['dashboard', 'catalog', 'quotes', 'receipts', 'customers', 'dealer']
+type Page = 'dashboard' | 'catalog' | 'quotes' | 'receipts' | 'customers' | 'jobs' | 'myjobs' | 'dealer' | 'partners'
+const PAGES: Page[] = ['dashboard', 'catalog', 'quotes', 'receipts', 'customers', 'jobs', 'myjobs', 'dealer', 'partners']
 const pageFromHash = () => { const h = window.location.hash.slice(1) as Page; return PAGES.includes(h) ? h : null }
 /** Screens shown over the page: the unsaved document, or a saved one (view / edit) or a new receipt. */
 type Screen = { t: 'draft' } | { t: 'doc'; id: string | null; doc: QuoteDoc; editing: boolean; owner?: string }
@@ -45,13 +47,16 @@ export default function App() {
   }, [rawDoc, setDoc])
   const [pricing] = useLocalState<Pricing>('pref.pricing', defaultPricing)
   const quote = doc.lines
-  const { isAdmin } = useRoles()
+  const { isAdmin, isPartner } = useRoles()
   const [adminOpen, setAdminOpen] = useState(false)
   const [pending, refreshPending] = usePendingCount(isAdmin)
   const [infoOpen, setInfoOpen] = useState(false)
   const co = useCompany()
   const dp = useDealerPrices(isAdmin)
   const cs = useCustomers(true)
+  const jd = useJobsData(true)
+  // the job editor (create / edit), over any page
+  const [jobEdit, setJobEdit] = useState<{ job: Job | null; preset?: JobInput } | null>(null)
   // admins: names of the people who make documents / look after customers
   const [owners, setOwners] = useState<Record<string, string>>({})
   useEffect(() => {
@@ -155,6 +160,14 @@ export default function App() {
     setDoc((d) => ({ ...(d.kind === 'quotation' ? d : newDoc('', '', 'quotation')), customer: customerOf(c), customerId: c.id }))
     openDraft()
   }
+  /** From a receipt: an installation job for the air-cons it sold. */
+  const installJob = (id: string, d: QuoteDoc) => {
+    const units = jd.units.filter((u) => u.receipt_id === id)
+    setJobEdit({ job: null, preset: {
+      kind: 'install', customer_id: d.customerId || null, receipt_id: id,
+      items: units.map((u) => ({ unitId: u.id, title: u.title, category: u.category, btu: u.btu, qty: 1 })),
+    } })
+  }
   const ownerName = isAdmin ? (q: SavedQuote) => (q.user_id && q.user_id !== me ? owners[q.user_id] ?? 'เซลส์' : null) : undefined
   const cancelQuote = async (id: string, no: string) => {
     if (!window.confirm(`ยกเลิกใบเสนอราคา ${no}?`)) return false
@@ -228,7 +241,9 @@ export default function App() {
     { id: 'quotes', label: 'ใบเสนอราคา', icon: FileText, badge: openDrafts },
     { id: 'receipts', label: 'ใบเสร็จรับเงิน', icon: ReceiptText },
     { id: 'customers', label: 'ลูกค้า', icon: Users },
-    ...(isAdmin ? [{ id: 'dealer' as const, label: 'ราคาทุน', icon: Wallet }] : []),
+    { id: 'jobs', label: 'งานบริการ', icon: ClipboardList, badge: jd.jobs.filter((j) => j.status === 'new' || j.status === 'reschedule').length },
+    ...(isPartner ? [{ id: 'myjobs' as const, label: 'งานของฉัน', icon: HardHat }] : []),
+    ...(isAdmin ? [{ id: 'dealer' as const, label: 'ราคาทุน', icon: Wallet }, { id: 'partners' as const, label: 'ช่าง & ค่าแรง', icon: HandCoins }] : []),
   ]
 
   return (
@@ -262,19 +277,36 @@ export default function App() {
       </aside>
 
       {/* ── Bottom tabs (mobile) ── */}
-      <nav className={`no-print fixed inset-x-0 bottom-0 z-40 grid ${nav.length === 6 ? 'grid-cols-6' : 'grid-cols-5'} border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden`}>
+      <nav className="no-print no-scrollbar fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden">
         {nav.map((n) => (
-          <button key={n.id} onClick={() => go(n.id)} className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${page === n.id ? 'text-navy-800' : 'text-slate-400'}`}>
+          <button key={n.id} onClick={() => go(n.id)} className={`relative flex min-w-[4.25rem] flex-1 flex-col items-center gap-0.5 whitespace-nowrap px-1 py-2 text-[11px] font-semibold ${page === n.id ? 'text-navy-800' : 'text-slate-400'}`}>
             <n.icon size={20} /> {n.label}
             {!!n.badge && <span className="absolute right-[30%] top-1 rounded-full bg-star px-1 text-[10px] text-white">{n.badge}</span>}
           </button>
         ))}
       </nav>
 
-      {(page === 'dashboard' || (page === 'dealer' && !isAdmin)) && (
-        <main className="no-print mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
+      {(page === 'dashboard' || ((page === 'dealer' || page === 'partners') && !isAdmin) || (page === 'myjobs' && !isPartner)) && (
+        <main className="no-print mx-auto max-w-6xl space-y-5 px-4 pb-24 pt-6 lg:px-8">
           <Dashboard saved={saved} loading={listLoading} cartCount={doc.lines.length} onOpenCart={openDraft} onNewQuote={() => newOf('quotation')}
             onOpen={docActions.onOpen} onStatus={(st) => go('quotes', st)} onGoReceipts={() => go('receipts')} />
+          <JobsSummary jd={jd} customers={cs.list} onGo={() => go('jobs')} onNew={(p) => setJobEdit({ job: null, preset: p })} />
+        </main>
+      )}
+      {page === 'jobs' && (
+        <main className="no-print mx-auto max-w-5xl px-4 pb-24 pt-6 lg:px-8">
+          <JobsPage jd={jd} customers={cs.list} onEdit={(j) => setJobEdit({ job: j })} onNew={(p) => setJobEdit({ job: null, preset: p })}
+            saleName={isAdmin ? (id) => (id && id !== me ? owners[id] ?? null : null) : undefined} />
+        </main>
+      )}
+      {page === 'myjobs' && isPartner && (
+        <main className="no-print mx-auto max-w-3xl px-4 pb-24 pt-6 lg:px-8">
+          <MyJobsPage me={me} />
+        </main>
+      )}
+      {page === 'partners' && isAdmin && (
+        <main className="no-print mx-auto max-w-5xl px-4 pb-24 pt-6 lg:px-8">
+          <PartnersPage jd={jd} onEdit={(j) => setJobEdit({ job: j })} />
         </main>
       )}
       {page === 'quotes' && (
@@ -286,7 +318,8 @@ export default function App() {
       )}
       {page === 'customers' && (
         <main className="no-print mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
-          <CustomersPage cs={cs} saved={saved} isAdmin={isAdmin} owners={owners} onOpenDoc={docActions.onOpen} onNewQuote={quoteFor} />
+          <CustomersPage cs={cs} saved={saved} isAdmin={isAdmin} owners={owners} onOpenDoc={docActions.onOpen} onNewQuote={quoteFor}
+            jd={jd} onNewJob={(p) => setJobEdit({ job: null, preset: p })} onOpenJob={(j) => setJobEdit({ job: j })} />
         </main>
       )}
       {page === 'dealer' && isAdmin && (
@@ -451,24 +484,28 @@ export default function App() {
         onOpenQuote={() => { setOpen(null); openDraft() }} />
       {top?.t === 'draft' && (
         <QuotePanel open onClose={back} doc={doc} setDoc={setDoc} savedId={null} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost={isAdmin}
-          customers={cs.list} onCustomersChanged={cs.reload}
+          customers={cs.list} onCustomersChanged={cs.reload} onUnitsChanged={jd.reload}
           onSaved={(id, d) => afterSave(top, id, d)} onPickCatalog={() => go('catalog')} />
       )}
       {top?.t === 'doc' && top.editing && (
         <QuotePanel open onClose={back} doc={top.doc} setDoc={(fn) => setStack((s) => s.map((x, i) => (i === s.length - 1 && x.t === 'doc' ? { ...x, doc: fn(x.doc) } : x)))}
           savedId={top.id} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost={isAdmin}
-          customers={cs.list} onCustomersChanged={cs.reload} ownerId={top.owner} onSaved={(id, d) => afterSave(top, id, d)} />
+          customers={cs.list} onCustomersChanged={cs.reload} onUnitsChanged={jd.reload} ownerId={top.owner} onSaved={(id, d) => afterSave(top, id, d)} />
       )}
       {top?.t === 'doc' && !top.editing && top.id && (() => {
         const { id, doc: d } = top
         const isDraftQuote = d.kind === 'quotation' && shownStatus(d) === 'draft'
         return (
-          <DocView doc={d} co={co} onClose={back}
+          <DocView doc={d} co={co} onClose={back} onJob={d.kind === 'receipt' ? () => installJob(id, d) : undefined}
             onEdit={() => push({ t: 'doc', id, doc: d, editing: true })}
             onReceipt={isDraftQuote ? () => issueReceipt(id, d) : undefined}
             onCancel={isDraftQuote ? async () => { if (await cancelQuote(id, d.no)) replaceTop(viewOf(id, { ...d, status: 'cancelled' })) } : undefined} />
         )
       })()}
+      {jobEdit && (
+        <JobEditor key={jobEdit.job?.id ?? 'new'} job={jobEdit.job} preset={jobEdit.preset} jd={jd} customers={cs.list} onCustomersChanged={cs.reload}
+          isAdmin={isAdmin} me={me} onClose={() => setJobEdit(null)} onSaved={() => { setJobEdit(null); jd.reload() }} />
+      )}
       <AdminPanel open={adminOpen} onClose={() => { setAdminOpen(false); refreshPending() }} />
       <InfoDrawer open={infoOpen} onClose={() => setInfoOpen(false)} />
     </div>
