@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { Loader2, LockKeyhole, Mail } from 'lucide-react'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Building2, Loader2, LockKeyhole, Mail, Phone, User } from 'lucide-react'
 import { allowSignup, supabase } from '../supabase'
 import { StarLogo } from '../components/ui'
 
@@ -19,6 +19,9 @@ export function LoginPage() {
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [company, setCompany] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
@@ -34,9 +37,16 @@ export function LoginPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
         if (error) throw error
       } else if (mode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: window.location.origin, data: { full_name: fullName.trim(), phone: phone.trim(), company: company.trim() } },
+        })
         if (error) throw error
-        if (!data.session) setInfo('สมัครสำเร็จ — กรุณาเปิดลิงก์ยืนยันในอีเมลของคุณ แล้วกลับมาเข้าสู่ระบบ')
+        if (!data.session) {
+          setInfo('สมัครสำเร็จ — กรุณาเปิดลิงก์ยืนยันในอีเมล แล้วรอผู้ดูแลอนุมัติบัญชี')
+          setMode('login')
+        }
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
         if (error) throw error
@@ -70,7 +80,7 @@ export function LoginPage() {
             {mode === 'login' ? 'เข้าสู่ระบบ' : mode === 'signup' ? 'สร้างบัญชี' : 'ลืมรหัสผ่าน'}
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            {mode === 'reset' ? 'กรอกอีเมลเพื่อรับลิงก์ตั้งรหัสผ่านใหม่' : 'สำหรับตัวแทนจำหน่ายและทีมขาย'}
+            {mode === 'reset' ? 'กรอกอีเมลเพื่อรับลิงก์ตั้งรหัสผ่านใหม่' : mode === 'signup' ? 'สมัครแล้วรอผู้ดูแลอนุมัติก่อนจึงจะเข้าใช้งานได้' : 'สำหรับตัวแทนจำหน่ายและทีมขาย'}
           </p>
 
           <label className="mt-6 block text-xs font-semibold text-slate-600">
@@ -80,6 +90,13 @@ export function LoginPage() {
               <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} placeholder="name@example.com" />
             </span>
           </label>
+          {mode === 'signup' && (
+            <>
+              <IconField label="ชื่อ-นามสกุล" icon={<User size={16} />} value={fullName} onChange={setFullName} required autoComplete="name" className={field} />
+              <IconField label="เบอร์โทร" icon={<Phone size={16} />} value={phone} onChange={setPhone} required autoComplete="tel" type="tel" className={field} />
+              <IconField label="ชื่อร้าน / บริษัท" icon={<Building2 size={16} />} value={company} onChange={setCompany} autoComplete="organization" className={field} />
+            </>
+          )}
           {mode !== 'reset' && (
             <label className="mt-4 block text-xs font-semibold text-slate-600">
               รหัสผ่าน
@@ -111,6 +128,21 @@ export function LoginPage() {
         </form>
       </div>
     </div>
+  )
+}
+
+function IconField({ label, icon, value, onChange, className, ...rest }: {
+  label: string; icon: ReactNode; value: string; onChange: (v: string) => void; className: string
+  required?: boolean; autoComplete?: string; type?: string
+}) {
+  return (
+    <label className="mt-4 block text-xs font-semibold text-slate-600">
+      {label}
+      <span className="relative mt-1.5 block">
+        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">{icon}</span>
+        <input {...rest} value={value} onChange={(e) => onChange(e.target.value)} className={className} />
+      </span>
+    </label>
   )
 }
 

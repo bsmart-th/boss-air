@@ -1,26 +1,202 @@
-import { useMemo, useState } from 'react'
-import { ArrowRight, Check, Info, LayoutGrid, List, LogOut, Plus, Search, ShoppingBag, X } from 'lucide-react'
-import { useAuth } from './auth/AuthProvider'
-import type { Item, QuoteLine, Row, Series } from './types'
-import { BTU_RANGES, baht, catalog, categoryById, items, kbtu, matchItem, num, useLocalState, type Filters } from './lib'
-import { Chip, Segmented, SeriesBadges, StarLogo } from './components/ui'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ClipboardList, FileText, HandCoins, HardHat, Info, LayoutDashboard, Wallet, LayoutGrid, List, LogOut, ReceiptText, Search, ShieldCheck, ShoppingBag, Store, Users, X, type LucideIcon } from 'lucide-react'
+import { useAuth, useRoles } from './auth/AuthProvider'
+import type { Item, QuoteDoc, Row, Series } from './types'
+import { BTU_RANGES, baht, catalog, categoryById, items, matchItem, num, useLocalState, type Filters } from './lib'
+import { Chip, Segmented, StarLogo } from './components/ui'
 import { SeriesDrawer } from './components/SeriesDrawer'
-import { QuotePanel, quoteTotals } from './components/QuotePanel'
+import { DocView, QuotePanel, useCompany } from './components/QuotePanel'
+import { Dashboard } from './components/Dashboard'
+import { DealerPricesPage, useDealerPrices } from './components/DealerPrices'
+import { AdminPanel, usePendingCount } from './components/AdminPanel'
+import { copyOf, defaultPricing, emptyCompany, newDoc, normalizeDoc, rebaseOldLines, receiptFrom, sellPrice, shownStatus, totals, uid, withProductNotes, type Pricing } from './quote'
+import { deleteQuote, listMembers, listQuotes, setQuoteStatus, type SavedQuote } from './db'
+import { CustomersPage, customerOf, useCustomers } from './components/Customers'
+import { JobEditor, JobsPage, JobsSummary, MyJobsPage, PartnersPage, useJobsData } from './components/Jobs'
+import type { Job, JobInput } from './jobs'
+import { QuotesPage, ReceiptsPage, type Filter } from './components/DocsPages'
+import type { DocKind } from './types'
 import { InfoDrawer } from './components/InfoDrawer'
+import { SeriesCard, SeriesList } from './components/ProductViews'
 
 type View = 'grid' | 'table'
-type Sort = 'btu' | 'price-asc' | 'price-desc'
+type Page = 'dashboard' | 'catalog' | 'quotes' | 'receipts' | 'customers' | 'jobs' | 'myjobs' | 'dealer' | 'partners'
+const PAGES: Page[] = ['dashboard', 'catalog', 'quotes', 'receipts', 'customers', 'jobs', 'myjobs', 'dealer', 'partners']
+const pageFromHash = () => { const h = window.location.hash.slice(1) as Page; return PAGES.includes(h) ? h : null }
+/** Screens shown over the page: the unsaved document, or a saved one (view / edit) or a new receipt. */
+type Screen = { t: 'draft' } | { t: 'doc'; id: string | null; doc: QuoteDoc; editing: boolean; owner?: string }
 
 export default function App() {
   const [f, setF] = useState<Filters>({ q: '', category: null, btu: null, inverter: 'all', voltage: 'all' })
   const [view, setView] = useLocalState<View>('view', 'grid')
-  const [sort, setSort] = useState<Sort>('btu')
   const [open, setOpen] = useState<{ s: Series; key?: string } | null>(null)
-  const [quote, setQuote] = useLocalState<QuoteLine[]>('quote.lines', [])
-  const [quoteOpen, setQuoteOpen] = useState(false)
+  const [rawDoc, setRawDoc] = useLocalState<QuoteDoc>('quote.doc', newDoc('', emptyCompany.defaultNotes))
+  // every update works on the normalized draft (older drafts are converted on the way)
+  const setDoc = useCallback((f: (d: QuoteDoc) => QuoteDoc) => setRawDoc((d) => f(normalizeDoc(d))), [setRawDoc])
+  // drafts saved by older versions lack newer fields (document type, copies…)
+  const doc = useMemo(() => normalizeDoc(rawDoc), [rawDoc])
+  useEffect(() => {
+    // only the working draft — saved documents keep the prices they were issued with
+    const lines = rebaseOldLines(normalizeDoc(rawDoc).lines)
+    if (lines) setDoc((d) => ({ ...d, lines }))
+    else if (!rawDoc.vatIncluded) setDoc((d) => d)
+  }, [rawDoc, setDoc])
+  useEffect(() => {
+    // conditions from the price book go straight into the editable notes
+    if (withProductNotes(normalizeDoc(rawDoc))) setDoc((d) => withProductNotes(d) ?? d)
+  }, [rawDoc, setDoc])
+  const [pricing] = useLocalState<Pricing>('pref.pricing', defaultPricing)
+  const quote = doc.lines
+  const { isAdmin, isPartner } = useRoles()
+  const [adminOpen, setAdminOpen] = useState(false)
+  const [pending, refreshPending] = usePendingCount(isAdmin)
   const [infoOpen, setInfoOpen] = useState(false)
-  const set = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }))
+  const co = useCompany()
+  const dp = useDealerPrices(isAdmin)
+  const cs = useCustomers(true)
+  const jd = useJobsData(true)
+  // the job editor (create / edit), over any page
+  const [jobEdit, setJobEdit] = useState<{ job: Job | null; preset?: JobInput } | null>(null)
+  // admins: names of the people who make documents / look after customers
+  const [owners, setOwners] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (!isAdmin) return
+    listMembers()
+      .then((ms) => setOwners(Object.fromEntries(ms.filter((m) => m.status === 'approved' && (m.role === 'admin' || m.is_sale !== false)).map((m) => [m.user_id, m.full_name || m.email]))))
+      .catch(() => {})
+  }, [isAdmin])
+
+  useEffect(() => {
+    // older versions kept an opened saved document in the draft slot: that draft is already saved
+    if (localStorage.getItem('quote.id') && localStorage.getItem('quote.id') !== 'null') setDoc(() => newDoc('', '', 'quotation'))
+    localStorage.removeItem('quote.id')
+  }, [setDoc])
+
+  /* ── pages + screens on top of them, both in the browser history (the back button works) ── */
+  const [page, setPageState] = useState<Page>(() => pageFromHash() ?? 'dashboard')
+  const [stack, setStack] = useState<Screen[]>([])
+  const [quotesFilter, setQuotesFilter] = useState<Filter>('all')
+  const top = stack[stack.length - 1]
+  useEffect(() => {
+    history.replaceState({ page, depth: 0 }, '', `#${page}`)
+    const onPop = (e: PopStateEvent) => {
+      const st = e.state as { page?: Page; depth?: number } | null
+      setPageState(st?.page ?? pageFromHash() ?? 'dashboard')
+      setStack((s) => s.slice(0, Math.min(s.length, st?.depth ?? 0)))
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const go = (p: Page, filter: Filter = 'all') => {
+    setQuotesFilter(filter)
+    setStack([])
+    setPageState(p)
+    history.pushState({ page: p, depth: 0 }, '', `#${p}`)
+    window.scrollTo(0, 0)
+  }
+  const push = (x: Screen) => {
+    const next = [...stack, x]
+    setStack(next)
+    history.pushState({ page, depth: next.length }, '', `#${page}`)
+  }
+  const replaceTop = (x: Screen) => setStack((s) => [...s.slice(0, -1), x])
+  const back = useCallback(() => history.back(), [])
+
+  /* ── saved documents ── */
+  const [saved, setSaved] = useState<SavedQuote[]>([])
+  const [listLoading, setListLoading] = useState(true)
+  const [listError, setListError] = useState<string | null>(null)
+  const reload = useCallback(() => {
+    setListLoading(true)
+    listQuotes()
+      .then((qs) => { setSaved(qs); setListError(null) })
+      .catch((e) => setListError((e as Error).message))
+      .finally(() => setListLoading(false))
+  }, [])
+  useEffect(() => { reload() }, [reload])
+  const existingNos = useMemo(() => saved.map((q) => q.quote_no), [saved])
+
+  const viewOf = (id: string, d: QuoteDoc): Screen => ({ t: 'doc', id, doc: d, editing: false })
+  /** The unsaved document (filled from the catalog) is replaced only after asking. */
+  const replaceDraftOk = () => !doc.lines.length || window.confirm('มีใบที่ยังไม่ได้สร้างค้างอยู่ จะแทนที่ด้วยใบนี้เลยไหม?')
+  const openDraft = () => push({ t: 'draft' })
+  const newOf = (kind: DocKind) => {
+    if (doc.kind !== kind || !doc.lines.length) {
+      if (!replaceDraftOk()) return
+      setDoc(() => newDoc('', '', kind))
+    }
+    openDraft()
+  }
+  const docActions = {
+    onOpen: (q: SavedQuote) => push(viewOf(q.id, normalizeDoc(q.doc))),
+    onEdit: (q: SavedQuote) => push({ t: 'doc', id: q.id, doc: normalizeDoc(q.doc), editing: true }),
+    onCopy: (q: SavedQuote) => {
+      if (!replaceDraftOk()) return
+      setDoc(() => copyOf(normalizeDoc(q.doc), ''))
+      openDraft()
+    },
+    onDelete: async (q: SavedQuote) => {
+      if (!window.confirm(`ลบ ${q.quote_no}${q.customer ? ` (${q.customer})` : ''} ? ลบแล้วกู้คืนไม่ได้`)) return
+      try {
+        await deleteQuote(q.id)
+        // the quotation of a deleted receipt goes back to draft (unless another receipt still refers to it)
+        const src = q.doc.sourceId
+        if (q.doc.kind === 'receipt' && src && !saved.some((x) => x.id !== q.id && x.doc.sourceId === src)) await setQuoteStatus(src, 'draft')
+      } catch (e) { window.alert((e as Error).message) }
+      reload()
+    },
+  }
   const { session, signOut } = useAuth()
+  const me = session?.user.id ?? ''
+  /** the receipt belongs to whoever made the quotation (an admin may issue it for a sale) */
+  const issueReceipt = (id: string, d: QuoteDoc) => {
+    const owner = saved.find((x) => x.id === id)?.user_id
+    push({ t: 'doc', id: null, doc: receiptFrom(d, '', id), editing: true, owner: owner && owner !== me ? owner : undefined })
+  }
+  /** From the customer page: put this customer on the unsaved quotation (keeping its lines). */
+  const quoteFor = (c: Parameters<typeof customerOf>[0]) => {
+    if (doc.customer.name && doc.customerId !== c.id && doc.lines.length && !window.confirm(`ใบที่ยังไม่ได้สร้างมีลูกค้า “${doc.customer.name}” อยู่ — เปลี่ยนเป็น “${c.name}”?`)) return
+    setDoc((d) => ({ ...(d.kind === 'quotation' ? d : newDoc('', '', 'quotation')), customer: customerOf(c), customerId: c.id }))
+    openDraft()
+  }
+  /** From a receipt: an installation job for the air-cons it sold. */
+  const installJob = (id: string, d: QuoteDoc) => {
+    const units = jd.units.filter((u) => u.receipt_id === id)
+    setJobEdit({ job: null, preset: {
+      kind: 'install', customer_id: d.customerId || null, receipt_id: id,
+      items: units.map((u) => ({ unitId: u.id, title: u.title, category: u.category, btu: u.btu, qty: 1 })),
+    } })
+  }
+  const ownerName = isAdmin ? (q: SavedQuote) => (q.user_id && q.user_id !== me ? owners[q.user_id] ?? 'เซลส์' : null) : undefined
+  const cancelQuote = async (id: string, no: string) => {
+    if (!window.confirm(`ยกเลิกใบเสนอราคา ${no}?`)) return false
+    try { await setQuoteStatus(id, 'cancelled') } catch (e) { window.alert((e as Error).message); return false }
+    reload()
+    return true
+  }
+
+  /** After “สร้าง…” or “บันทึกการแก้ไข”: show the document. */
+  const afterSave = (from: Screen, id: string, d: QuoteDoc) => {
+    reload()
+    if (from.t === 'draft') {
+      setDoc(() => newDoc('', '', 'quotation'))
+      return replaceTop(viewOf(id, d))
+    }
+    const below = stack[stack.length - 2]
+    if (from.t === 'doc' && from.id && below?.t === 'doc' && below.id === id) {
+      // edited from the document view: update it and go back to it
+      setStack((s) => [...s.slice(0, -2), viewOf(id, d)])
+      return history.back()
+    }
+    // a new receipt approves its quotation: refresh that view if it is underneath
+    setStack((s) => [
+      ...s.slice(0, -1).map((x) => (x.t === 'doc' && x.id && x.id === d.sourceId && d.kind === 'receipt' ? { ...x, doc: { ...x.doc, status: 'approved' as const } } : x)),
+      viewOf(id, d),
+    ])
+  }
+  const openDrafts = saved.filter((q) => q.doc.kind === 'quotation' && shownStatus(q.doc) === 'draft').length
+  const set = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }))
   const logout = async () => {
     if (!window.confirm('ออกจากระบบ?')) return
     for (const k of Object.keys(localStorage)) if (k.startsWith('quote.')) localStorage.removeItem(k)
@@ -33,13 +209,7 @@ export default function App() {
     for (const it of hits) m.set(it.series.id, [...(m.get(it.series.id) ?? []), it])
     return catalog.series.filter((s) => m.has(s.id)).map((s) => ({ s, rows: m.get(s.id)! }))
   }, [hits])
-  const sortedHits = useMemo(() => {
-    const a = [...hits]
-    if (sort === 'btu') a.sort((x, y) => (x.btu ?? 0) - (y.btu ?? 0) || (x.price ?? 0) - (y.price ?? 0))
-    if (sort === 'price-asc') a.sort((x, y) => (x.price ?? 0) - (y.price ?? 0))
-    if (sort === 'price-desc') a.sort((x, y) => (y.price ?? 0) - (x.price ?? 0))
-    return a
-  }, [hits, sort])
+  const inQuote = useMemo(() => new Set(quote.map((l) => l.ref ?? '')), [quote])
 
   const catCount = useMemo(() => {
     const m: Record<string, number> = {}
@@ -47,28 +217,127 @@ export default function App() {
     return m
   }, [f])
 
+  /** Adding the same catalog row again bumps its quantity; use “ทำซ้ำ” in the editor for a separate line. */
   const addToQuote = (s: Series, r: Row, key: string) =>
-    setQuote((ls) =>
-      ls.some((l) => l.key === key)
-        ? ls.map((l) => (l.key === key ? { ...l, qty: l.qty + 1 } : l))
-        : [...ls, {
-            key, seriesId: s.id, model: r.model ?? s.name, btu: r.btu, price: r.price ?? 0, qty: 1,
-            label: `${categoryById[s.category].th}${s.inverter ? ' Inverter' : ''}`,
-            desc: `แอร์${s.category === 'others' ? '' : categoryById[s.category].th} STAR-AIRE${s.inverter ? ' Inverter' : ''}${r.btu ? ` ${num(r.btu)} BTU` : ''}`,
-          }],
-    )
+    setDoc((d) => {
+      if (d.lines.some((l) => l.ref === key))
+        return { ...d, lines: d.lines.map((l) => (l.ref === key ? { ...l, qty: l.qty + 1 } : l)) }
+      const cat = categoryById[s.category]
+      const title = `${s.category === 'others' ? s.descTh || s.name : `แอร์${cat.th}`} STAR-AIRE${s.inverter ? ' Inverter' : ''}${r.btu ? ` ${num(r.btu)} BTU` : ''}`
+      const spec = [s.refrigerant && `น้ำยา ${s.refrigerant}`, s.descTh.includes('เบอร์') && 'ฉลากเบอร์ 5', r.voltage, r.compressor].filter(Boolean).join(' · ')
+      const desc = [`รุ่น ${r.model ?? s.name}`, spec].filter(Boolean).join('\n')
+      return {
+        ...d,
+        lines: [...d.lines, { key: uid(), ref: key, seriesId: s.id, model: r.model ?? s.name, btu: r.btu, title, desc, qty: 1, unit: 'ชุด', list: r.price ?? 0, price: sellPrice(r.price ?? 0, { ...defaultPricing, ...pricing }), discount: 0, discountType: 'percent' }],
+      }
+    })
   const quoteQty = quote.reduce((a, l) => a + l.qty, 0)
-  const [discount] = useLocalState('quote.discount', 0)
-  const quoteTotal = quoteTotals(quote, discount).total
+  const quoteTotal = totals(doc).grand
   const anyFilter = f.q || f.btu || f.inverter !== 'all' || f.voltage !== 'all'
 
+  const nav: { id: Page; label: string; icon: LucideIcon; badge?: number }[] = [
+    { id: 'dashboard', label: 'ภาพรวม', icon: LayoutDashboard },
+    { id: 'catalog', label: 'แคตตาล็อก', icon: Store },
+    { id: 'quotes', label: 'ใบเสนอราคา', icon: FileText, badge: openDrafts },
+    { id: 'receipts', label: 'ใบเสร็จรับเงิน', icon: ReceiptText },
+    { id: 'customers', label: 'ลูกค้า', icon: Users },
+    { id: 'jobs', label: 'งานบริการ', icon: ClipboardList, badge: jd.jobs.filter((j) => j.status === 'new' || j.status === 'reschedule').length },
+    ...(isPartner ? [{ id: 'myjobs' as const, label: 'งานของฉัน', icon: HardHat }] : []),
+    ...(isAdmin ? [{ id: 'dealer' as const, label: 'ราคาทุน', icon: Wallet }, { id: 'partners' as const, label: 'ช่าง & ค่าแรง', icon: HandCoins }] : []),
+  ]
+
   return (
-    <div>
-      <div className={quoteOpen ? 'no-print' : ''}>
+    <div className="lg:pl-60">
+      {/* ── Sidebar (desktop) ── */}
+      <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-slate-200 bg-white lg:flex">
+        <div className="px-5 py-4"><StarLogo /></div>
+        <nav className="flex-1 space-y-1 px-3">
+          {nav.map((n) => (
+            <button key={n.id} onClick={() => go(n.id)}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${page === n.id ? 'bg-navy-800 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
+              <n.icon size={18} /> <span className="flex-1 text-left">{n.label}</span>
+              {!!n.badge && <span className={`rounded-full px-1.5 text-[11px] tabular ${page === n.id ? 'bg-white/20' : 'bg-slate-100 text-slate-500'}`}>{n.badge}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="space-y-1 border-t border-slate-100 px-3 py-3">
+          {isAdmin && (
+            <button onClick={() => setAdminOpen(true)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+              <ShieldCheck size={17} /> <span className="flex-1 text-left">สมาชิก</span>
+              {pending > 0 && <span className="rounded-full bg-star px-1.5 text-[11px] font-bold text-white">{pending}</span>}
+            </button>
+          )}
+          <button onClick={() => setInfoOpen(true)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+            <Info size={17} /> ข้อมูลตัวแทน
+          </button>
+          <button onClick={logout} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+            <LogOut size={17} /> <span className="min-w-0 flex-1 truncate text-left">ออกจากระบบ<span className="block truncate text-[11px] font-normal text-slate-400">{session?.user.email}</span></span>
+          </button>
+        </div>
+      </aside>
+
+      {/* ── Bottom tabs (mobile) ── */}
+      <nav className="no-print no-scrollbar fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden">
+        {nav.map((n) => (
+          <button key={n.id} onClick={() => go(n.id)} className={`relative flex min-w-[4.25rem] flex-1 flex-col items-center gap-0.5 whitespace-nowrap px-1 py-2 text-[11px] font-semibold ${page === n.id ? 'text-navy-800' : 'text-slate-400'}`}>
+            <n.icon size={20} /> {n.label}
+            {!!n.badge && <span className="absolute right-[30%] top-1 rounded-full bg-star px-1 text-[10px] text-white">{n.badge}</span>}
+          </button>
+        ))}
+      </nav>
+
+      {(page === 'dashboard' || ((page === 'dealer' || page === 'partners') && !isAdmin) || (page === 'myjobs' && !isPartner)) && (
+        <main className="no-print mx-auto max-w-6xl space-y-5 px-4 pb-24 pt-6 lg:px-8">
+          <Dashboard saved={saved} loading={listLoading} cartCount={doc.lines.length} onOpenCart={openDraft} onNewQuote={() => newOf('quotation')}
+            onOpen={docActions.onOpen} onStatus={(st) => go('quotes', st)} onGoReceipts={() => go('receipts')} />
+          <JobsSummary jd={jd} customers={cs.list} onGo={() => go('jobs')} onNew={(p) => setJobEdit({ job: null, preset: p })} />
+        </main>
+      )}
+      {page === 'jobs' && (
+        <main className="no-print mx-auto max-w-5xl px-4 pb-24 pt-6 lg:px-8">
+          <JobsPage jd={jd} customers={cs.list} onEdit={(j) => setJobEdit({ job: j })} onNew={(p) => setJobEdit({ job: null, preset: p })}
+            saleName={isAdmin ? (id) => (id && id !== me ? owners[id] ?? null : null) : undefined} />
+        </main>
+      )}
+      {page === 'myjobs' && isPartner && (
+        <main className="no-print mx-auto max-w-3xl px-4 pb-24 pt-6 lg:px-8">
+          <MyJobsPage me={me} />
+        </main>
+      )}
+      {page === 'partners' && isAdmin && (
+        <main className="no-print mx-auto max-w-5xl px-4 pb-24 pt-6 lg:px-8">
+          <PartnersPage jd={jd} onEdit={(j) => setJobEdit({ job: j })} />
+        </main>
+      )}
+      {page === 'quotes' && (
+        <main className="no-print mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
+          <QuotesPage key={quotesFilter} initialFilter={quotesFilter} ownerName={ownerName} saved={saved} loading={listLoading} error={listError} reload={reload} onNew={() => newOf('quotation')}
+            cartCount={doc.kind === 'quotation' ? doc.lines.length : 0} onOpenCart={openDraft}
+            {...docActions} onReceipt={(q) => issueReceipt(q.id, normalizeDoc(q.doc))} onCancel={(q) => cancelQuote(q.id, q.quote_no)} />
+        </main>
+      )}
+      {page === 'customers' && (
+        <main className="no-print mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
+          <CustomersPage cs={cs} saved={saved} isAdmin={isAdmin} owners={owners} onOpenDoc={docActions.onOpen} onNewQuote={quoteFor}
+            jd={jd} onNewJob={(p) => setJobEdit({ job: null, preset: p })} onOpenJob={(j) => setJobEdit({ job: j })} />
+        </main>
+      )}
+      {page === 'dealer' && isAdmin && (
+        <main className="no-print mx-auto max-w-5xl px-4 pb-24 pt-6 lg:px-8">
+          <DealerPricesPage dp={dp} />
+        </main>
+      )}
+      {page === 'receipts' && (
+        <main className="no-print mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
+          <ReceiptsPage ownerName={ownerName} saved={saved} loading={listLoading} error={listError} reload={reload} onNew={() => newOf('receipt')} {...docActions} />
+        </main>
+      )}
+
+      <div className={`no-print ${page === 'catalog' ? '' : 'hidden'}`}>
         {/* Header */}
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
-            <StarLogo />
+            <StarLogo className="lg:hidden" />
             <div className="relative order-last w-full sm:order-none sm:ml-6 sm:w-auto sm:max-w-xl sm:flex-1">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
@@ -83,16 +352,22 @@ export default function App() {
                 </button>
               )}
             </div>
-            <button onClick={() => setInfoOpen(true)} className="ml-auto flex items-center gap-1.5 rounded-xl px-2 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 sm:px-3">
+            {isAdmin && (
+              <button onClick={() => setAdminOpen(true)} className="relative ml-auto flex lg:hidden items-center gap-1.5 rounded-xl px-2 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 sm:px-3">
+                <ShieldCheck size={16} /> <span className="hidden sm:inline">สมาชิก</span>
+                {pending > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-star px-1 text-[11px] font-bold text-white">{pending}</span>}
+              </button>
+            )}
+            <button onClick={() => setInfoOpen(true)} className={`${isAdmin ? '' : 'ml-auto '} flex items-center gap-1.5 rounded-xl px-2 py-2 lg:hidden text-sm font-semibold text-slate-600 hover:bg-slate-100 sm:px-3`}>
               <Info size={16} /> <span className="hidden sm:inline">ข้อมูลตัวแทน</span>
             </button>
-            <button onClick={() => setQuoteOpen(true)} className="relative flex items-center gap-1.5 rounded-xl bg-navy-800 px-3 py-2 text-sm font-semibold text-white hover:bg-navy-900">
-              <ShoppingBag size={16} /> <span className="hidden sm:inline">ใบเสนอราคา</span>
+            <button onClick={openDraft} title="ใบที่ยังไม่ได้สร้าง — สินค้าที่กด + จะเข้ามาในใบนี้" className="relative flex items-center gap-1.5 rounded-xl bg-navy-800 lg:ml-auto px-3 py-2 text-sm font-semibold text-white hover:bg-navy-900">
+              <ShoppingBag size={16} /> <span className="hidden sm:inline">ใบที่ยังไม่ได้สร้าง</span>
               {quoteQty > 0 && (
                 <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-star px-1 text-[11px] font-bold">{quoteQty}</span>
               )}
             </button>
-            <button onClick={logout} title={`ออกจากระบบ (${session?.user.email ?? ''})`} aria-label="ออกจากระบบ" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+            <button onClick={logout} title={`ออกจากระบบ (${session?.user.email ?? ''})`} aria-label="ออกจากระบบ" className="rounded-xl p-2 lg:hidden text-slate-500 hover:bg-slate-100 hover:text-slate-800">
               <LogOut size={17} />
             </button>
           </div>
@@ -132,7 +407,7 @@ export default function App() {
           {/* Filter bar */}
           <div className="z-20 -mx-4 sm:sticky sm:top-[105px] mt-4 flex flex-wrap items-center gap-2 border-b border-slate-200/70 bg-slate-50/95 px-4 py-2.5 backdrop-blur">
             <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
-              <span className="mr-1 text-xs font-semibold text-slate-500">BTU</span>
+              <span className="mr-1 whitespace-nowrap text-xs font-semibold text-slate-500">ขนาด BTU</span>
               {BTU_RANGES.map((r) => (
                 <Chip key={r.id} active={f.btu === r.id} onClick={() => set({ btu: f.btu === r.id ? null : r.id })}>{r.label}</Chip>
               ))}
@@ -141,11 +416,18 @@ export default function App() {
             <Segmented value={f.inverter} onChange={(v) => set({ inverter: v })} options={[{ value: 'all', label: 'ทุกระบบ' }, { value: 'inv', label: 'Inverter' }, { value: 'fixed', label: 'ธรรมดา' }]} />
             <Segmented value={f.voltage} onChange={(v) => set({ voltage: v })} options={[{ value: 'all', label: 'ทุกไฟ' }, { value: '220', label: '220V' }, { value: '380', label: '380V' }]} />
             <div className="ml-auto flex items-center gap-2">
-              <span className="text-xs text-slate-500 tabular">พบ {hits.length} รุ่น</span>
+              <span className="text-xs text-slate-500 tabular">พบ {hits.length} รุ่น · <span className="font-semibold">ราคาส่งรวม VAT</span></span>
               {anyFilter && (
                 <button onClick={() => setF({ q: '', category: f.category, btu: null, inverter: 'all', voltage: 'all' })} className="text-xs font-semibold text-star hover:underline">ล้างตัวกรอง</button>
               )}
-              <Segmented value={view} onChange={setView} options={[{ value: 'grid', label: <span className="flex items-center gap-1"><LayoutGrid size={13} />การ์ด</span> }, { value: 'table', label: <span className="flex items-center gap-1"><List size={13} />ตาราง</span> }]} />
+              <div className="flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="รูปแบบการแสดงผล">
+                {([['grid', LayoutGrid, 'แบบการ์ด'], ['table', List, 'แบบรายการ']] as const).map(([v, Icon, label]) => (
+                  <button key={v} onClick={() => setView(v)} title={label} aria-label={label} aria-pressed={view === v}
+                    className={`rounded-md p-1.5 transition ${view === v ? 'bg-white text-navy-800 shadow-sm' : 'text-slate-400 hover:text-slate-700'}`}>
+                    <Icon size={18} />
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -156,101 +438,32 @@ export default function App() {
             </div>
           )}
 
-          {view === 'grid' &&
-            (f.category ? [f.category] : catalog.categories.map((c) => c.id)).map((cid) => {
-              const group = hitSeries.filter((x) => x.s.category === cid)
-              if (!group.length) return null
-              const c = categoryById[cid]
-              return (
-                <section key={cid} className="mt-8">
-                  <div className="mb-3 flex items-baseline gap-3">
-                    <h2 className="text-lg font-bold text-navy-900">{c.th}</h2>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{c.en}</span>
-                  </div>
+          {(f.category ? [f.category] : catalog.categories.map((c) => c.id)).map((cid) => {
+            const group = hitSeries.filter((x) => x.s.category === cid)
+            if (!group.length) return null
+            const c = categoryById[cid]
+            return (
+              <section key={cid} className="mt-8">
+                <div className="mb-3 flex items-baseline gap-3">
+                  <h2 className="text-lg font-bold text-navy-900">{c.th}</h2>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{c.en}</span>
+                </div>
+                {view === 'grid' ? (
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {group.map(({ s, rows }) => (
-                      <SeriesCard key={s.id} s={s} rows={rows} onOpen={() => setOpen({ s })} />
+                      <SeriesCard key={s.id} s={s} rows={rows} inQuote={inQuote} onOpen={() => setOpen({ s })} onAdd={addToQuote} />
                     ))}
                   </div>
-                </section>
-              )
-            })}
-
-          {view === 'table' && hits.length > 0 && (
-            <ul className="mt-4 space-y-2 sm:hidden">
-              {sortedHits.map((it) => {
-                const added = quote.some((q) => q.key === it.key)
-                return (
-                  <li key={it.key} className="flex items-center gap-3 rounded-2xl bg-white px-3.5 py-3 ring-1 ring-slate-200">
-                    <button className="min-w-0 flex-1 text-left" onClick={() => setOpen({ s: it.series, key: it.key })}>
-                      <div className="text-xs text-slate-500">{num(it.btu)} BTU · {categoryById[it.series.category].th}</div>
-                      <div className="truncate text-sm font-semibold text-slate-800">{it.model}</div>
-                      <div className={`text-[11px] font-semibold ${it.series.inverter ? 'text-violet-700' : 'text-slate-500'}`}>
-                        {it.series.inverter ? 'INVERTER' : 'ธรรมดา'} <span className="text-emerald-700">· {it.series.refrigerant ?? '—'}</span>
-                      </div>
-                    </button>
-                    <div className="text-base font-bold text-navy-800 tabular">{baht(it.price)}</div>
-                    <button
-                      onClick={() => addToQuote(it.series, it, it.key)}
-                      aria-label="เพิ่มลงใบเสนอราคา"
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${added ? 'bg-emerald-600 text-white' : 'bg-navy-50 text-navy-700'}`}
-                    >
-                      {added ? <Check size={18} /> : <Plus size={18} />}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-
-          {view === 'table' && hits.length > 0 && (
-            <div className="mt-5 hidden overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200 sm:block">
-              <table className="w-full text-sm tabular">
-                <thead className="sticky top-0 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <SortTh label="BTU/hr" active={sort === 'btu'} onClick={() => setSort('btu')} right />
-                    <th className="px-3 py-2.5 text-left font-semibold">รุ่น</th>
-                    <th className="px-3 py-2.5 text-left font-semibold">ประเภท</th>
-                    <th className="px-3 py-2.5 text-left font-semibold">ระบบ</th>
-                    <SortTh label="ราคา" active={sort.startsWith('price')} onClick={() => setSort(sort === 'price-asc' ? 'price-desc' : 'price-asc')} right />
-                    <th className="w-10" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {sortedHits.map((it) => {
-                    const added = quote.some((q) => q.key === it.key)
-                    return (
-                      <tr key={it.key} className="cursor-pointer hover:bg-navy-50/50" onClick={() => setOpen({ s: it.series, key: it.key })}>
-                        <td className="px-3 py-2.5 text-right font-semibold text-navy-900">{num(it.btu)}</td>
-                        <td className="px-3 py-2.5">
-                          <div className="font-medium text-slate-800">{it.model}</div>
-                          <div className="text-xs text-slate-500">{[it.voltage, it.compressor, it.extra].filter(Boolean).join(' · ')}</div>
-                        </td>
-                        <td className="px-3 py-2.5 text-slate-600">
-                          <div>{categoryById[it.series.category].th}</div>
-                          <div className="text-xs text-slate-400">{it.series.name}</div>
-                        </td>
-                        <td className="px-3 py-2.5 text-xs">
-                          <span className={it.series.inverter ? 'font-semibold text-violet-700' : 'text-slate-500'}>{it.series.inverter ? 'Inverter' : 'ธรรมดา'}</span>
-                          <span className="text-slate-400"> · {it.series.refrigerant ?? '—'}</span>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right text-base font-bold text-navy-800">{baht(it.price)}</td>
-                        <td className="pr-2">
-                          <button
-                            onClick={(e) => { e.stopPropagation(); addToQuote(it.series, it, it.key) }}
-                            className={`rounded-lg p-1.5 ${added ? 'bg-emerald-500 text-white' : 'bg-navy-50 text-navy-700 hover:bg-navy-800 hover:text-white'}`}
-                            title="เพิ่มลงใบเสนอราคา"
-                          >
-                            <Plus size={16} />
-                          </button>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+                ) : (
+                  <div className="space-y-3">
+                    {group.map(({ s, rows }) => (
+                      <SeriesList key={s.id} s={s} rows={rows} inQuote={inQuote} onOpen={(key) => setOpen({ s, key })} onAdd={addToQuote} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )
+          })}
 
           <footer className="mt-16 border-t border-slate-200 pt-6 text-xs text-slate-500">
             ข้อมูลจาก “{catalog.meta.source}” · ราคารวม VAT 7% เป็นราคาขายส่งสุทธิถึงตัวแทนจำหน่าย · ราคาอาจเปลี่ยนแปลงได้โดยไม่ต้องแจ้งให้ทราบล่วงหน้า
@@ -258,18 +471,42 @@ export default function App() {
         </main>
       </div>
 
-      {quote.length > 0 && !open && !quoteOpen && (
-        <div className="fixed inset-x-3 bottom-4 z-30 flex items-center gap-3 rounded-2xl bg-navy-900 px-4 py-3 text-white shadow-2xl shadow-navy-900/40 sm:hidden">
+      {quote.length > 0 && !open && !stack.length && page === 'catalog' && (
+        <div className="fixed inset-x-3 bottom-20 z-30 flex items-center gap-3 rounded-2xl bg-navy-900 px-4 py-3 text-white shadow-2xl shadow-navy-900/40 sm:hidden">
           <div className="flex-1">
-            <div className="text-[11px] text-navy-200">ใบเสนอราคา · {quote.length} รายการ</div>
+            <div className="text-[11px] text-navy-200">ใบที่ยังไม่ได้สร้าง · {quote.length} รายการ</div>
             <div className="text-lg font-bold tabular">{baht(quoteTotal)}</div>
           </div>
-          <button onClick={() => setQuoteOpen(true)} className="rounded-xl bg-star px-4 py-3 text-sm font-semibold">ดูใบเสนอราคา</button>
+          <button onClick={openDraft} className="rounded-xl bg-star px-4 py-3 text-sm font-semibold">ทำต่อ</button>
         </div>
       )}
       <SeriesDrawer key={open?.s.id} series={open?.s ?? null} highlight={open?.key} onClose={() => setOpen(null)} quote={quote} onAdd={addToQuote}
-        onOpenQuote={() => { setOpen(null); setQuoteOpen(true) }} />
-      <QuotePanel open={quoteOpen} onClose={() => setQuoteOpen(false)} lines={quote} setLines={setQuote} />
+        onOpenQuote={() => { setOpen(null); openDraft() }} />
+      {top?.t === 'draft' && (
+        <QuotePanel open onClose={back} doc={doc} setDoc={setDoc} savedId={null} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost={isAdmin}
+          customers={cs.list} onCustomersChanged={cs.reload} onUnitsChanged={jd.reload}
+          onSaved={(id, d) => afterSave(top, id, d)} onPickCatalog={() => go('catalog')} />
+      )}
+      {top?.t === 'doc' && top.editing && (
+        <QuotePanel open onClose={back} doc={top.doc} setDoc={(fn) => setStack((s) => s.map((x, i) => (i === s.length - 1 && x.t === 'doc' ? { ...x, doc: fn(x.doc) } : x)))}
+          savedId={top.id} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost={isAdmin}
+          customers={cs.list} onCustomersChanged={cs.reload} onUnitsChanged={jd.reload} ownerId={top.owner} onSaved={(id, d) => afterSave(top, id, d)} />
+      )}
+      {top?.t === 'doc' && !top.editing && top.id && (() => {
+        const { id, doc: d } = top
+        const isDraftQuote = d.kind === 'quotation' && shownStatus(d) === 'draft'
+        return (
+          <DocView doc={d} co={co} onClose={back} onJob={d.kind === 'receipt' ? () => installJob(id, d) : undefined}
+            onEdit={() => push({ t: 'doc', id, doc: d, editing: true })}
+            onReceipt={isDraftQuote ? () => issueReceipt(id, d) : undefined}
+            onCancel={isDraftQuote ? async () => { if (await cancelQuote(id, d.no)) replaceTop(viewOf(id, { ...d, status: 'cancelled' })) } : undefined} />
+        )
+      })()}
+      {jobEdit && (
+        <JobEditor key={jobEdit.job?.id ?? 'new'} job={jobEdit.job} preset={jobEdit.preset} jd={jd} customers={cs.list} onCustomersChanged={cs.reload}
+          isAdmin={isAdmin} me={me} onClose={() => setJobEdit(null)} onSaved={() => { setJobEdit(null); jd.reload() }} />
+      )}
+      <AdminPanel open={adminOpen} onClose={() => { setAdminOpen(false); refreshPending() }} />
       <InfoDrawer open={infoOpen} onClose={() => setInfoOpen(false)} />
     </div>
   )
@@ -296,44 +533,5 @@ function Stat({ n, t }: { n: string; t: string }) {
       <div className="text-xl font-bold">{n}</div>
       <div className="mt-0.5 text-[10px] leading-tight text-navy-100">{t}</div>
     </div>
-  )
-}
-
-function SortTh({ label, active, onClick, right }: { label: string; active: boolean; onClick: () => void; right?: boolean }) {
-  return (
-    <th className={`px-3 py-2.5 font-semibold ${right ? 'text-right' : 'text-left'}`}>
-      <button onClick={onClick} className={active ? 'text-navy-800' : 'hover:text-slate-800'}>
-        {label} {active ? '↕' : ''}
-      </button>
-    </th>
-  )
-}
-
-function SeriesCard({ s, rows, onOpen }: { s: Series; rows: Item[]; onOpen: () => void }) {
-  const prices = rows.map((r) => r.price).filter((p): p is number => p != null)
-  const btus = rows.map((r) => r.btu).filter((p): p is number => p != null)
-  const filtered = rows.length !== s.rowCount
-  return (
-    <button onClick={onOpen} className="group flex flex-col overflow-hidden rounded-2xl bg-white text-left ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-navy-900/5 hover:ring-navy-200">
-      <div className="relative aspect-[16/8] overflow-hidden bg-gradient-to-b from-navy-50 to-white">
-        <img src={`/${s.image}`} alt={s.name} loading="lazy" className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]" />
-      </div>
-      <div className="flex flex-1 flex-col p-4">
-        <div className="text-base font-bold leading-snug text-navy-900">{s.name}</div>
-        <div className="mt-0.5 line-clamp-1 text-xs text-slate-500">{s.descTh}</div>
-        <div className="mt-2.5"><SeriesBadges s={s} /></div>
-        <div className="mt-auto flex items-end justify-between gap-3 pt-4">
-          <div>
-            <div className="text-[11px] font-medium text-slate-400">{btus.length ? `${kbtu(Math.min(...btus))} – ${kbtu(Math.max(...btus))} BTU` : `${rows.length} รุ่น`}</div>
-            <div className="text-lg font-bold text-navy-800 tabular">
-              <span className="text-xs font-medium text-slate-400">เริ่ม </span>{baht(Math.min(...prices))}
-            </div>
-          </div>
-          <span className="flex items-center gap-1 rounded-lg bg-navy-50 px-2.5 py-1.5 text-xs font-semibold text-navy-700 transition group-hover:bg-navy-800 group-hover:text-white">
-            {filtered ? `${rows.length}/${s.rowCount}` : s.rowCount} รุ่น <ArrowRight size={13} />
-          </span>
-        </div>
-      </div>
-    </button>
   )
 }

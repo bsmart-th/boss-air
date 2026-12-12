@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react'
-import raw from './data/catalog.json'
-import type { Catalog, Item, Series } from './types'
+import type { Catalog, Category, Item, Series } from './types'
 
-export const catalog = raw as unknown as Catalog
+/* The catalog lives in Supabase (readable only by approved members) and is
+   installed once with setCatalog() before <App> renders. ES module live
+   bindings mean every importer sees the loaded values. */
+export let catalog: Catalog
+export let categoryById: Record<string, Category> = {}
+export let items: Item[] = []
 
-export const categoryById = Object.fromEntries(catalog.categories.map((c) => [c.id, c]))
-
-export const items: Item[] = catalog.series.flatMap((s) =>
-  s.tables.flatMap((t, ti) =>
-    t.rows.map((r, ri) => ({ ...r, key: `${s.id}-${ti}-${ri}`, series: s })),
-  ),
-)
+export function setCatalog(c: Catalog) {
+  catalog = c
+  categoryById = Object.fromEntries(c.categories.map((x) => [x.id, x]))
+  items = c.series.flatMap((s) =>
+    s.tables.flatMap((t, ti) => t.rows.map((r, ri) => ({ ...r, key: `${s.id}-${ti}-${ri}`, series: s }))),
+  )
+}
 
 const thb = new Intl.NumberFormat('th-TH', { maximumFractionDigits: 0 })
 export const baht = (n: number | null | undefined) => (n == null ? '—' : `฿${thb.format(n)}`)
@@ -89,7 +93,8 @@ export function useLocalState<T>(key: string, init: T) {
     const sync = (e: Event) => {
       if ((e as CustomEvent).detail !== key) return
       const s = localStorage.getItem(key)
-      if (s != null) setV(JSON.parse(s) as T)
+      if (s == null) return
+      try { setV(JSON.parse(s) as T) } catch { /* ignore unreadable values */ }
     }
     window.addEventListener('local-state', sync)
     return () => window.removeEventListener('local-state', sync)

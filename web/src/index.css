@@ -20,8 +20,17 @@ body { @apply bg-slate-50 text-slate-800; }
 
 @media print {
   @page { size: A4; margin: 14mm; }
-  body { background: white; }
-  body * { visibility: hidden; }
-  .print-area, .print-area * { visibility: visible; }
-  .print-area { position: absolute; left: 0; top: 0; width: 100%; }
+  html, body { background: white; height: auto !important; overflow: visible !important; }
+  /* Only the document papers print: everything else is removed from layout
+     (visibility:hidden alone still keeps the long catalog page → blank pages). */
+  .no-print { display: none !important; }
+  body :not(:has(.print-area)):not(.print-area):not(.print-area *) { display: none !important; }
+  body :has(.print-area) {
+    position: static !important; inset: auto !important; overflow: visible !important;
+    height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
+    background: white !important; box-shadow: none !important; display: block !important;
+  }
+  .print-area { display: block !important; }
+  .print-area > * { break-after: page; }
+  .print-area > *:last-child { break-after: auto; }
 }

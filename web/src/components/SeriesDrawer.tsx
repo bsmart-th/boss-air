@@ -29,7 +29,7 @@ export function SeriesDrawer({
   const hasCfm = s.tables.some((t) => t.rows.some((r) => r.cfm != null))
   const hasSeer = s.tables.some((t) => t.rows.some((r) => r.seer != null))
   const hasBtu = s.tables.some((t) => t.rows.some((r) => r.btu != null))
-  const inQuote = new Set(quote.map((q) => q.key))
+  const inQuote = new Set(quote.map((q) => q.ref))
 
   return (
     <Drawer open onClose={onClose} width="max-w-[780px]">

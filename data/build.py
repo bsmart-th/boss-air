@@ -1,4 +1,4 @@
-"""Build web/src/data/catalog.json from the transcribed price pages in data/raw/.
+"""Build data/catalog.json from the transcribed price pages in data/raw/ (then run data/seed_sql.py).
 
 Usage: python3 data/build.py "<path to แฟ้มราคาปี 2569.pdf>"
 The PDF is used only to read the "MODEL: ..." header of each spec page.
@@ -7,7 +7,7 @@ import json, re, sys, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
-OUT = ROOT / "web" / "src" / "data" / "catalog.json"
+OUT = ROOT / "data" / "catalog.json"
 
 # price page -> category. Spec pages are the pages after a price page,
 # up to the next price page.
