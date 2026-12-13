@@ -10,7 +10,7 @@ import { AccountDialog } from './components/Account'
 import { Dashboard } from './components/Dashboard'
 import { DealerPricesPage, useDealerPrices } from './components/DealerPrices'
 import { AdminPanel, usePendingCount } from './components/AdminPanel'
-import { copyOf, defaultPricing, invoiceFrom, lineNet, newDoc, normalizeDoc, pricingFor, rebaseOldLines, receiptFrom, sellPrice, shownStatus, totals, uid, type Pricing } from './quote'
+import { copyOf, defaultPricing, BILL_STATE, billState, invoiceFrom, invoiceOf, lineNet, newDoc, receiptOf, normalizeDoc, pricingFor, rebaseOldLines, receiptFrom, sellPrice, shownStatus, totals, uid, type Pricing } from './quote'
 import { deleteQuote, listMembers, listQuotes, setQuoteStatus, type SavedQuote } from './db'
 import { CustomersPage, customerOf, useCustomers } from './components/Customers'
 import { JobEditor, JobsPage, JobsSummary, MyJobsPage, PartnersPage, useJobsData } from './components/Jobs'
@@ -159,7 +159,12 @@ export default function App() {
   const me = session?.user.id ?? ''
   /** the receipt belongs to whoever made the quotation (an admin may issue it for a sale) */
   const issueReceipt = (id: string, d: QuoteDoc) => {
+    // one receipt per quotation / billing note: open the one that exists
+    const done = receiptOf(saved, id, d)
+    if (done) return push(viewOf(done.id, normalizeDoc(done.doc)))
     const owner = saved.find((x) => x.id === id)?.user_id
+    // a billing note is paid for its quotation (which the receipt then approves)
+    if (d.kind === 'invoice') return push({ t: 'doc', id: null, doc: receiptFrom(d, '', d.sourceId), editing: true, owner: owner && owner !== me ? owner : undefined })
     push({ t: 'doc', id: null, doc: receiptFrom(d, '', id), editing: true, owner: owner && owner !== me ? owner : undefined })
   }
   /** From the customer page: put this customer on the unsaved quotation (keeping its lines). */
@@ -212,7 +217,7 @@ export default function App() {
       groups.set(k, { category: u.category, btu: u.btu, qty: (groups.get(k)?.qty ?? 0) + 1 })
     }
     const list = groups.size ? [...groups.values()] : [{ category: '', btu: null, qty: 1 }]
-    const lines = await Promise.all(list.map((g) => svcLine(p.kind ?? 'clean', g.category, g.btu, g.qty, isAdmin)))
+    const lines = await Promise.all(list.map((g) => svcLine(p.kind ?? 'clean', g.category, g.btu, g.qty, true)))
     setDoc(() => ({ ...newDoc('', '', 'quotation'), customer: customerOf(c), customerId: c.id, lines }))
     openDraft()
   }
@@ -280,6 +285,8 @@ export default function App() {
     }
   }
   const issueInvoice = (id: string, d: QuoteDoc) => {
+    const done = invoiceOf(saved, id)
+    if (done) return push(viewOf(done.id, normalizeDoc(done.doc)))
     const owner = saved.find((x) => x.id === id)?.user_id
     push({ t: 'doc', id: null, doc: invoiceFrom(d, '', id), editing: true, owner: owner && owner !== me ? owner : undefined })
   }
@@ -635,13 +642,13 @@ export default function App() {
       <SeriesDrawer key={open?.s.id} series={open?.s ?? null} highlight={open?.key} onClose={() => setOpen(null)} quote={quote} onAdd={addToQuote}
         onOpenQuote={() => { setOpen(null); openDraft() }} />
       {top?.t === 'draft' && (
-        <QuotePanel open onClose={back} doc={doc} setDoc={setDoc} savedId={null} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost={isAdmin} issuerName={issuerName()}
+        <QuotePanel open onClose={back} doc={doc} setDoc={setDoc} savedId={null} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost issuerName={issuerName()}
           customers={cs.list} onCustomersChanged={cs.reload} onUnitsChanged={jd.reload}
           onSaved={(id, d) => afterSave(top, id, d)} onPickCatalog={() => go('catalog')} />
       )}
       {top?.t === 'doc' && top.editing && (
         <QuotePanel open onClose={back} doc={top.doc} setDoc={(fn) => setStack((s) => s.map((x, i) => (i === s.length - 1 && x.t === 'doc' ? { ...x, doc: fn(x.doc) } : x)))}
-          savedId={top.id} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost={isAdmin}
+          savedId={top.id} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost
           customers={cs.list} onCustomersChanged={cs.reload} onUnitsChanged={jd.reload} ownerId={top.owner} issuerId={top.owner ?? issuerOf(top.id)} issuerName={issuerName(top.owner ?? issuerOf(top.id))} onSaved={(id, d) => afterSave(top, id, d)} />
       )}
       {top?.t === 'doc' && !top.editing && top.id && (() => {
@@ -651,8 +658,10 @@ export default function App() {
         return (
           <DocView doc={d} co={co} issuerId={issuerOf(id)} issuerName={issuerName(issuerOf(id))} onClose={back} onJob={d.kind === 'receipt' ? () => installJob(id, d) : undefined}
             onEdit={lockedQuote(d) ? undefined : () => push({ t: 'doc', id, doc: d, editing: true })}
-            onReceipt={billable ? () => issueReceipt(id, d) : undefined}
-            onInvoice={billable ? () => issueInvoice(id, d) : undefined}
+            onReceipt={billable || (d.kind === 'invoice' && !receiptOf(saved, id, d)) ? () => issueReceipt(id, d) : undefined}
+            onInvoice={billable || (st === 'approved' && invoiceOf(saved, id)) ? () => issueInvoice(id, d) : undefined}
+            hasInvoice={!!invoiceOf(saved, id)}
+            tag={d.kind === 'invoice' ? BILL_STATE[billState(saved, id, d)] : st === 'confirmed' && invoiceOf(saved, id) ? { th: 'วางบิลแล้ว', cls: 'bg-slate-100 text-slate-600' } : undefined}
             onConfirm={st === 'draft' ? async () => { if (await setConfirmed(id, true)) replaceTop(viewOf(id, { ...d, status: 'confirmed' })) } : undefined}
             onUnconfirm={billable ? async () => { if (await setConfirmed(id, false)) replaceTop(viewOf(id, { ...d, status: 'draft' })) } : undefined}
             onCancel={st === 'draft' || billable ? async () => { if (await cancelQuote(id, d.no)) replaceTop(viewOf(id, { ...d, status: 'cancelled' })) } : undefined} />

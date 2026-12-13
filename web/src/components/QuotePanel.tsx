@@ -127,7 +127,7 @@ export async function svcLine(kind: JobKind, category: string, btu: number | nul
     title: svcTitle(kind),
     desc: [AIR_TYPES[category] && `แอร์${AIR_TYPES[category]}`, btu ? `${num(btu)} BTU` : ''].filter(Boolean).join(' '),
     qty, unit: 'เครื่อง', price, discount: 0, discountType: 'percent',
-    // the technician's fee is the cost of the service (admins only)
+    // the technician's fee is the cost of the service
     ...(fee ? { cost: fee } : {}),
   }
 }
@@ -260,7 +260,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
   const addSvc = async () => {
     if (!svc) return
     setSvcBusy(true)
-    const line = await svcLine(svc.kind, svc.category, Number(svc.btu.replace(/,/g, '')) || null, Math.max(1, Math.round(Number(svc.qty)) || 1), isAdmin)
+    const line = await svcLine(svc.kind, svc.category, Number(svc.btu.replace(/,/g, '')) || null, Math.max(1, Math.round(Number(svc.qty)) || 1), true)
     setDoc((d) => ({ ...d, lines: [...d.lines, line] }))
     setSvcBusy(false)
     setSvc(null)
@@ -270,7 +270,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
     .filter((l) => !doc.lines.some((x) => x.svc?.kind === 'install' && x.svc.btu === l.btu && x.svc.category === (catalog.series.find((s) => s.id === l.seriesId)?.category ?? '')))
   const addInstallAll = async () => {
     setSvcBusy(true)
-    const lines = await Promise.all(toInstall.map((l) => svcLine('install', catalog.series.find((s) => s.id === l.seriesId)?.category ?? '', l.btu ?? null, l.qty, isAdmin)))
+    const lines = await Promise.all(toInstall.map((l) => svcLine('install', catalog.series.find((s) => s.id === l.seriesId)?.category ?? '', l.btu ?? null, l.qty, true)))
     setDoc((d) => ({ ...d, lines: [...d.lines, ...lines] }))
     setSvcBusy(false)
   }
@@ -484,7 +484,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
             )}
             <ul className="space-y-2.5">
               {doc.lines.map((l, i) => (
-                <LineEditor key={l.key} line={l} index={i} last={i === doc.lines.length - 1} cost={showCost ? lineCost(l, pricing) : null}
+                <LineEditor key={l.key} line={l} index={i} last={i === doc.lines.length - 1} cost={showCost ? lineCost(l, pricing) : null} lockCost={!isAdmin && !!l.svc}
                   onChange={(p) => setLine(l.key, p)} onRemove={() => removeLine(l.key)} onDuplicate={() => duplicateLine(l.key)} onMove={(d) => moveLine(l.key, d)} />
               ))}
             </ul>
@@ -792,7 +792,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
 }
 
 /** A created document: the A4 paper with edit / LINE / print and, for quotations, receipt and cancel. */
-export function DocView({ doc: saved, co, issuerId, issuerName, onClose, onEdit, onReceipt, onInvoice, onConfirm, onUnconfirm, onCancel, onJob }: {
+export function DocView({ doc: saved, co, issuerId, issuerName, onClose, onEdit, onReceipt, onInvoice, hasInvoice, tag, onConfirm, onUnconfirm, onCancel, onJob }: {
   doc: QuoteDoc
   co: CompanyState
   /** who issued the document (their signature is printed) */
@@ -804,6 +804,10 @@ export function DocView({ doc: saved, co, issuerId, issuerName, onClose, onEdit,
   onEdit?: () => void
   onReceipt?: () => void
   onInvoice?: () => void
+  /** the quotation already has a billing note: the button opens it */
+  hasInvoice?: boolean
+  /** a state shown next to the number (billing note: paid / overdue / open) */
+  tag?: { th: string; cls: string }
   /** draft quotation → confirmed (needed before billing) and back */
   onConfirm?: () => void
   onUnconfirm?: () => void
@@ -851,6 +855,7 @@ export function DocView({ doc: saved, co, issuerId, issuerName, onClose, onEdit,
           <div className="flex items-center gap-2 font-bold text-navy-900">
             {kind.th} {doc.no}
             {doc.kind === 'quotation' && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS[st].cls}`}>{STATUS[st].th}</span>}
+            {tag && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tag.cls}`}>{tag.th}</span>}
           </div>
           <div className="truncate text-xs text-slate-500">{doc.customer.name || 'ไม่ระบุลูกค้า'} · {money(t.grand)} บาท{doc.refNo ? ` · อ้างอิง ${doc.refNo}` : ''}</div>
         </div>
@@ -868,7 +873,7 @@ export function DocView({ doc: saved, co, issuerId, issuerName, onClose, onEdit,
             <CheckCircle2 size={15} /> ยืนยันใบเสนอราคา
           </button>
         )}
-        {onInvoice && <button onClick={onInvoice} className={`${btn} text-navy-800`}><FileText size={15} /> ออกใบวางบิล</button>}
+        {onInvoice && <button onClick={onInvoice} className={`${btn} text-navy-800`}><FileText size={15} /> {hasInvoice ? 'เปิดใบวางบิล' : 'ออกใบวางบิล'}</button>}
         {onReceipt && (
           <button onClick={onReceipt} className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
             <ReceiptText size={15} /> ออกใบเสร็จ
@@ -923,8 +928,10 @@ function Section({ id, icon, title, subtitle, defaultOpen, children }: { id?: st
   )
 }
 
-function LineEditor({ line: l, index, last, cost, onChange, onRemove, onDuplicate, onMove }: {
+function LineEditor({ line: l, index, last, cost, lockCost, onChange, onRemove, onDuplicate, onMove }: {
   line: QuoteLine; index: number; last: boolean; cost: number | null
+  /** the cost comes from the shop's tables and cannot be typed over (a service line, for sales) */
+  lockCost?: boolean
   onChange: (p: Partial<QuoteLine>) => void; onRemove: () => void; onDuplicate: () => void; onMove: (d: -1 | 1) => void
 }) {
   const icon = 'rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30'
@@ -954,7 +961,7 @@ function LineEditor({ line: l, index, last, cost, onChange, onRemove, onDuplicat
         <LineDiscountField line={l} onChange={onChange} />
       </div>
       <div className="mt-2 flex items-center gap-1 pl-7">
-        {cost == null ? null : l.list != null ? (
+        {cost == null ? null : l.list != null || lockCost ? (
           <span className={`text-[11px] ${unitProfit < 0 ? 'font-semibold text-rose-600' : 'text-slate-400'}`}>
             ทุน {money(cost)} (ก่อน VAT) · {unitProfit < 0 ? `ขาดทุน ${money(-unitProfit)}` : `กำไร ${money(unitProfit)}`}/หน่วย
           </span>

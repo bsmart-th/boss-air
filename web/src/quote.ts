@@ -425,6 +425,27 @@ export function invoiceFrom(q: QuoteDoc, no: string, sourceId: string): QuoteDoc
   }
 }
 
+/** The receipt that settles a quotation or billing note (issued from it, or from the same quotation). */
+export function receiptOf<T extends { id: string; doc: QuoteDoc }>(all: T[], id: string, d: QuoteDoc): T | undefined {
+  const src = d.kind === 'invoice' ? d.sourceId : id
+  return all.find((x) => x.doc.kind === 'receipt' && ((!!src && x.doc.sourceId === src) || (d.kind === 'invoice' && !!d.no && x.doc.refNo === d.no)))
+}
+/** The billing note issued from a quotation. */
+export const invoiceOf = <T extends { id: string; doc: QuoteDoc }>(all: T[], quoteId: string) =>
+  all.find((x) => x.doc.kind === 'invoice' && x.doc.sourceId === quoteId)
+
+export type BillState = 'paid' | 'overdue' | 'open'
+export const BILL_STATE: Record<BillState, { th: string; cls: string }> = {
+  paid: { th: 'เก็บเงินแล้ว', cls: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
+  overdue: { th: 'เกินกำหนด', cls: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200' },
+  open: { th: 'รอเก็บเงิน', cls: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' },
+}
+/** A billing note is paid once it has a receipt; past its due date it is overdue. */
+export function billState<T extends { id: string; doc: QuoteDoc }>(all: T[], id: string, d: QuoteDoc, today = todayIso()): BillState {
+  if (receiptOf(all, id, d)) return 'paid'
+  return addDays(d.date, d.validDays || 0) < today ? 'overdue' : 'open'
+}
+
 /** Copy of a document as a new draft: new number, today's date, no status or links. */
 export function copyOf(d: QuoteDoc, no: string): QuoteDoc {
   return { ...d, no, date: todayIso(), status: 'draft', sourceId: '' }

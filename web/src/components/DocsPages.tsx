@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Ban, CheckCircle2, Copy, FilePlus2, Loader2, Pencil, ReceiptText, RefreshCw, Search, Trash2 } from 'lucide-react'
 import type { SavedQuote } from '../db'
-import { STATUS, addDays, money, shownStatus, thaiDate, type ShownStatus } from '../quote'
+import { BILL_STATE, STATUS, addDays, billState, invoiceOf, money, shownStatus, thaiDate, type ShownStatus } from '../quote'
 
 export type Filter = 'all' | ShownStatus
 
@@ -153,7 +153,7 @@ export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onEdi
                   </td>
                   <td className="order-1 min-w-0 flex-1 truncate md:order-none md:max-w-[260px] md:px-4 md:py-3"><CustomerCell s={s} owner={ownerName} /></td>
                   <td className="order-3 whitespace-nowrap font-semibold tabular md:order-none md:px-4 md:py-3 md:text-right">{money(s.total)}</td>
-                  <td className="order-3 md:order-none md:px-4 md:py-3 md:whitespace-nowrap"><Badge s={st} /></td>
+                  <td className="order-3 md:order-none md:px-4 md:py-3 md:whitespace-nowrap"><Badge s={st} />{st === 'confirmed' && invoiceOf(saved, s.id) && <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">วางบิลแล้ว</span>}</td>
                   <td className="order-3 ml-auto md:order-none md:px-3 md:py-3">
                     <div className="flex items-center justify-end gap-0.5">
                       {st === 'draft' && (
@@ -186,7 +186,7 @@ export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onEdi
 
 const BILLS = {
   receipt: { title: 'ใบเสร็จรับเงิน', sub: 'ใบเสร็จที่บันทึกไว้ทั้งหมด · ออกจากใบเสนอราคาที่ยืนยันแล้ว', add: 'สร้างใบเสร็จ', col: 'ชำระโดย', sum: 'ยอดรับ (บาท)', none: 'ยังไม่มีใบเสร็จ — ยืนยันใบเสนอราคา แล้วกด “ออกใบเสร็จ”', miss: 'ไม่พบใบเสร็จที่ค้นหา' },
-  invoice: { title: 'ใบวางบิล / ใบแจ้งหนี้', sub: 'ใบวางบิลที่บันทึกไว้ทั้งหมด · ออกจากใบเสนอราคาที่ยืนยันแล้ว', add: 'สร้างใบวางบิล', col: 'ครบกำหนด', sum: 'ยอดเรียกเก็บ (บาท)', none: 'ยังไม่มีใบวางบิล — ยืนยันใบเสนอราคา แล้วกด “ออกใบวางบิล”', miss: 'ไม่พบใบวางบิลที่ค้นหา' },
+  invoice: { title: 'ใบวางบิล / ใบแจ้งหนี้', sub: 'ใบวางบิลที่บันทึกไว้ทั้งหมด · ออกจากใบเสนอราคาที่ยืนยันแล้ว', add: 'สร้างใบวางบิล', col: 'ครบกำหนด · สถานะ', sum: 'ยอดเรียกเก็บ (บาท)', none: 'ยังไม่มีใบวางบิล — ยืนยันใบเสนอราคา แล้วกด “ออกใบวางบิล”', miss: 'ไม่พบใบวางบิลที่ค้นหา' },
 } as const
 
 export const ReceiptsPage = (p: BillsProps) => <BillsPage kind="receipt" {...p} />
@@ -252,7 +252,7 @@ function BillsPage({ kind, saved, loading, error, reload, onNew, onOpen, onEdit,
                   </td>
                   <td className="order-1 min-w-0 flex-1 truncate md:order-none md:max-w-[240px] md:px-4 md:py-3"><CustomerCell s={s} owner={ownerName} /></td>
                   <td className="order-3 text-xs text-slate-500 md:order-none md:px-4 md:py-3 md:text-sm">{s.doc.refNo || '—'}</td>
-                  <td className="order-3 text-xs text-slate-500 md:order-none md:px-4 md:py-3 md:text-sm">{kind === 'receipt' ? s.doc.paidBy || '—' : thaiDate(addDays(s.doc.date, s.doc.validDays || 0))}</td>
+                  <td className="order-3 text-xs text-slate-500 md:order-none md:px-4 md:py-3 md:text-sm">{kind === 'receipt' ? s.doc.paidBy || '—' : (() => { const b = BILL_STATE[billState(saved, s.id, s.doc)]; return <>{thaiDate(addDays(s.doc.date, s.doc.validDays || 0))} <span className={`ml-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${b.cls}`}>{b.th}</span></> })()}</td>
                   <td className="order-3 whitespace-nowrap font-semibold tabular md:order-none md:px-4 md:py-3 md:text-right">{money(s.total)}</td>
                   <td className="order-3 ml-auto md:order-none md:px-3 md:py-3">
                     <div className="flex items-center justify-end gap-0.5">

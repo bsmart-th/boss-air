@@ -179,7 +179,7 @@ export async function suggestPrice(kind: JobKind, items: JobItem[]): Promise<num
   return num(data)
 }
 
-/** The technician's fee for these items — what the service costs the company. Admins only (null for anyone else). */
+/** The technician's fee for these items — what the service costs the company. For admins and sales. */
 export async function suggestCost(kind: JobKind, items: JobItem[]): Promise<number | null> {
   const { data, error } = await db().rpc('job_cost', { job_kind: kind, job_items: items })
   if (error) return null
