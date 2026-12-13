@@ -1,36 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ClipboardList, FileText, HandCoins, HardHat, Info, LayoutDashboard, Wallet, LayoutGrid, List, LogOut, ReceiptText, Search, ShieldCheck, ShoppingBag, Store, Users, X, type LucideIcon } from 'lucide-react'
+import { ClipboardList, FileSpreadsheet, FileText, HandCoins, HardHat, Info, LayoutDashboard, Wallet, LayoutGrid, List, LogOut, ReceiptText, UserRoundPen, Search, ShieldCheck, ShoppingBag, Store, Users, X, type LucideIcon } from 'lucide-react'
 import { useAuth, useRoles } from './auth/AuthProvider'
 import type { Item, QuoteDoc, Row, Series } from './types'
-import { BTU_RANGES, baht, catalog, categoryById, items, matchItem, num, useLocalState, type Filters } from './lib'
+import { BTU_RANGES, baht, btuText, catalog, categoryById, isKit, items, matchItem, num, useLocalState, type Filters } from './lib'
 import { Chip, Segmented, StarLogo } from './components/ui'
 import { SeriesDrawer } from './components/SeriesDrawer'
-import { DocView, QuotePanel, useCompany } from './components/QuotePanel'
+import { DocView, QuotePanel, svcLine, useCompany } from './components/QuotePanel'
+import { AccountDialog } from './components/Account'
 import { Dashboard } from './components/Dashboard'
 import { DealerPricesPage, useDealerPrices } from './components/DealerPrices'
 import { AdminPanel, usePendingCount } from './components/AdminPanel'
-import { copyOf, defaultPricing, emptyCompany, newDoc, normalizeDoc, rebaseOldLines, receiptFrom, sellPrice, shownStatus, totals, uid, withProductNotes, type Pricing } from './quote'
+import { copyOf, defaultPricing, BILL_STATE, billState, invoiceFrom, invoiceOf, lineNet, newDoc, receiptOf, normalizeDoc, pricingFor, rebaseOldLines, receiptFrom, sellPrice, shownStatus, totals, uid, type Pricing } from './quote'
 import { deleteQuote, listMembers, listQuotes, setQuoteStatus, type SavedQuote } from './db'
 import { CustomersPage, customerOf, useCustomers } from './components/Customers'
 import { JobEditor, JobsPage, JobsSummary, MyJobsPage, PartnersPage, useJobsData } from './components/Jobs'
-import type { Job, JobInput } from './jobs'
-import { QuotesPage, ReceiptsPage, type Filter } from './components/DocsPages'
+import { customerSnapshot, itemsText, saveJob, svcTitle, type Job, type JobInput, type JobKind } from './jobs'
+import { InvoicesPage, QuotesPage, ReceiptsPage, type Filter } from './components/DocsPages'
 import type { DocKind } from './types'
 import { InfoDrawer } from './components/InfoDrawer'
 import { SeriesCard, SeriesList } from './components/ProductViews'
 
 type View = 'grid' | 'table'
-type Page = 'dashboard' | 'catalog' | 'quotes' | 'receipts' | 'customers' | 'jobs' | 'myjobs' | 'dealer' | 'partners'
-const PAGES: Page[] = ['dashboard', 'catalog', 'quotes', 'receipts', 'customers', 'jobs', 'myjobs', 'dealer', 'partners']
+type Page = 'dashboard' | 'catalog' | 'quotes' | 'invoices' | 'receipts' | 'customers' | 'jobs' | 'myjobs' | 'dealer' | 'partners'
+const PAGES: Page[] = ['dashboard', 'catalog', 'quotes', 'invoices', 'receipts', 'customers', 'jobs', 'myjobs', 'dealer', 'partners']
 const pageFromHash = () => { const h = window.location.hash.slice(1) as Page; return PAGES.includes(h) ? h : null }
 /** Screens shown over the page: the unsaved document, or a saved one (view / edit) or a new receipt. */
-type Screen = { t: 'draft' } | { t: 'doc'; id: string | null; doc: QuoteDoc; editing: boolean; owner?: string }
+type Screen = { t: 'draft' } | { t: 'doc'; id: string | null; doc: QuoteDoc; editing: boolean; owner?: string; jobId?: string }
 
 export default function App() {
   const [f, setF] = useState<Filters>({ q: '', category: null, btu: null, inverter: 'all', voltage: 'all' })
   const [view, setView] = useLocalState<View>('view', 'grid')
   const [open, setOpen] = useState<{ s: Series; key?: string } | null>(null)
-  const [rawDoc, setRawDoc] = useLocalState<QuoteDoc>('quote.doc', newDoc('', emptyCompany.defaultNotes))
+  const [rawDoc, setRawDoc] = useLocalState<QuoteDoc>('quote.doc', newDoc(''))
   // every update works on the normalized draft (older drafts are converted on the way)
   const setDoc = useCallback((f: (d: QuoteDoc) => QuoteDoc) => setRawDoc((d) => f(normalizeDoc(d))), [setRawDoc])
   // drafts saved by older versions lack newer fields (document type, copies…)
@@ -41,27 +42,27 @@ export default function App() {
     if (lines) setDoc((d) => ({ ...d, lines }))
     else if (!rawDoc.vatIncluded) setDoc((d) => d)
   }, [rawDoc, setDoc])
-  useEffect(() => {
-    // conditions from the price book go straight into the editable notes
-    if (withProductNotes(normalizeDoc(rawDoc))) setDoc((d) => withProductNotes(d) ?? d)
-  }, [rawDoc, setDoc])
   const [pricing] = useLocalState<Pricing>('pref.pricing', defaultPricing)
   const quote = doc.lines
   const { isAdmin, isPartner } = useRoles()
   const [adminOpen, setAdminOpen] = useState(false)
   const [pending, refreshPending] = usePendingCount(isAdmin)
   const [infoOpen, setInfoOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
   const co = useCompany()
-  const dp = useDealerPrices(isAdmin)
+  const dp = useDealerPrices(true, isAdmin)
   const cs = useCustomers(true)
   const jd = useJobsData(true)
   // the job editor (create / edit), over any page
   const [jobEdit, setJobEdit] = useState<{ job: Job | null; preset?: JobInput } | null>(null)
   // admins: names of the people who make documents / look after customers
   const [owners, setOwners] = useState<Record<string, string>>({})
+  // real names only (never an e-mail): printed under the issuer's signature
+  const [names, setNames] = useState<Record<string, string>>({})
   useEffect(() => {
     if (!isAdmin) return
     listMembers()
+      .then((ms) => { setNames(Object.fromEntries(ms.filter((m) => m.full_name).map((m) => [m.user_id, m.full_name]))); return ms })
       .then((ms) => setOwners(Object.fromEntries(ms.filter((m) => m.status === 'approved' && (m.role === 'admin' || m.is_sale !== false)).map((m) => [m.user_id, m.full_name || m.email]))))
       .catch(() => {})
   }, [isAdmin])
@@ -128,9 +129,14 @@ export default function App() {
     }
     openDraft()
   }
+  /** A confirmed (or already billed) quotation is fixed: its jobs and bills were made from it. */
+  const lockedQuote = (d: QuoteDoc) => d.kind === 'quotation' && (d.status === 'confirmed' || d.status === 'approved')
   const docActions = {
     onOpen: (q: SavedQuote) => push(viewOf(q.id, normalizeDoc(q.doc))),
-    onEdit: (q: SavedQuote) => push({ t: 'doc', id: q.id, doc: normalizeDoc(q.doc), editing: true }),
+    onEdit: (q: SavedQuote) => {
+      if (lockedQuote(q.doc)) return window.alert('ใบเสนอราคานี้ยืนยันแล้ว — กด “กลับเป็นร่าง” ก่อนจึงจะแก้ไขได้')
+      push({ t: 'doc', id: q.id, doc: normalizeDoc(q.doc), editing: true })
+    },
     onCopy: (q: SavedQuote) => {
       if (!replaceDraftOk()) return
       setDoc(() => copyOf(normalizeDoc(q.doc), ''))
@@ -140,18 +146,25 @@ export default function App() {
       if (!window.confirm(`ลบ ${q.quote_no}${q.customer ? ` (${q.customer})` : ''} ? ลบแล้วกู้คืนไม่ได้`)) return
       try {
         await deleteQuote(q.id)
-        // the quotation of a deleted receipt goes back to draft (unless another receipt still refers to it)
+        // the jobs opened by a deleted quotation go with it
+        if (q.doc.kind === 'quotation') { await cancelJobs(openJobsOf(q.id), 'ลบใบเสนอราคา'); jd.reload() }
+        // the quotation of a deleted receipt goes back to confirmed (unless another receipt still refers to it)
         const src = q.doc.sourceId
-        if (q.doc.kind === 'receipt' && src && !saved.some((x) => x.id !== q.id && x.doc.sourceId === src)) await setQuoteStatus(src, 'draft')
+        if (q.doc.kind === 'receipt' && src && !saved.some((x) => x.id !== q.id && x.doc.sourceId === src)) await setQuoteStatus(src, 'confirmed')
       } catch (e) { window.alert((e as Error).message) }
       reload()
     },
   }
-  const { session, signOut } = useAuth()
+  const { session, member, signOut } = useAuth()
   const me = session?.user.id ?? ''
   /** the receipt belongs to whoever made the quotation (an admin may issue it for a sale) */
   const issueReceipt = (id: string, d: QuoteDoc) => {
+    // one receipt per quotation / billing note: open the one that exists
+    const done = receiptOf(saved, id, d)
+    if (done) return push(viewOf(done.id, normalizeDoc(done.doc)))
     const owner = saved.find((x) => x.id === id)?.user_id
+    // a billing note is paid for its quotation (which the receipt then approves)
+    if (d.kind === 'invoice') return push({ t: 'doc', id: null, doc: receiptFrom(d, '', d.sourceId), editing: true, owner: owner && owner !== me ? owner : undefined })
     push({ t: 'doc', id: null, doc: receiptFrom(d, '', id), editing: true, owner: owner && owner !== me ? owner : undefined })
   }
   /** From the customer page: put this customer on the unsaved quotation (keeping its lines). */
@@ -160,25 +173,137 @@ export default function App() {
     setDoc((d) => ({ ...(d.kind === 'quotation' ? d : newDoc('', '', 'quotation')), customer: customerOf(c), customerId: c.id }))
     openDraft()
   }
-  /** From a receipt: an installation job for the air-cons it sold. */
+  const issuerName = (owner?: string) => (!owner || owner === me ? member?.full_name : names[owner]) || undefined
+  const issuerOf = (id: string | null) => (id ? saved.find((x) => x.id === id)?.user_id : undefined)
+  /**
+   * From a quotation or receipt: a service job. Its service lines say what kind (one job per kind, the next kind on the
+   * next click); without service lines it is the installation of the air-cons the receipt sold.
+   */
   const installJob = (id: string, d: QuoteDoc) => {
     const units = jd.units.filter((u) => u.receipt_id === id)
+    // a receipt has the customer's registered units; a quotation only its air-con lines
+    const unitItems = units.length
+      ? units.map((u) => ({ unitId: u.id, title: u.title, category: u.category, btu: u.btu, qty: 1 }))
+      : d.lines.filter((l) => !l.svc && l.btu != null && !isKit(l.seriesId)).map((l) => ({
+          title: l.model || l.title, category: catalog.series.find((x) => x.id === l.seriesId)?.category ?? '', btu: l.btu ?? null, qty: Math.max(1, Math.round(l.qty)),
+        }))
+    const svc = d.lines.filter((l) => l.svc)
+    const made = new Set(jd.jobs.filter((j) => j.receipt_id === id && j.status !== 'cancelled').map((j) => j.kind))
+    const kind = (svc.find((l) => !made.has(l.svc!.kind as JobKind)) ?? svc[0])?.svc?.kind as JobKind | undefined
+    if (!kind) return setJobEdit({ job: null, preset: { kind: 'install', customer_id: d.customerId || null, receipt_id: id, items: unitItems } })
+    const lines = svc.filter((l) => l.svc!.kind === kind)
     setJobEdit({ job: null, preset: {
-      kind: 'install', customer_id: d.customerId || null, receipt_id: id,
-      items: units.map((u) => ({ unitId: u.id, title: u.title, category: u.category, btu: u.btu, qty: 1 })),
+      kind, customer_id: d.customerId || null, receipt_id: id,
+      price: Math.round(lines.reduce((a, l) => a + lineNet(l), 0) * 100) / 100,
+      items: kind === 'install' && unitItems.length ? unitItems
+        : lines.map((l) => ({ title: 'แอร์', category: l.svc!.category, btu: l.svc!.btu, qty: Math.max(1, Math.round(l.qty)) })),
     } })
   }
+  /** The documents behind a job: `receipt_id` holds the quotation or receipt the job was made from. */
+  const jobLink = (j: Job | null) => {
+    const src = j?.receipt_id ? saved.find((x) => x.id === j.receipt_id) : undefined
+    if (!j?.receipt_id) return {}
+    if (src?.doc.kind !== 'quotation') return { receiptId: j.receipt_id }
+    return { quote: { id: src.id, no: src.doc.no }, receiptId: saved.find((x) => x.doc.kind === 'receipt' && x.doc.sourceId === src.id)?.id }
+  }
+  /** Due for cleaning: an unsaved quotation for this customer with the cleaning of their air-cons. */
+  const quoteForJob = async (p: JobInput) => {
+    const c = cs.list.find((x) => x.id === p.customer_id)
+    if (!c) return
+    if (doc.lines.length && !window.confirm(`ใบที่ยังไม่ได้สร้างมีรายการอยู่ — เริ่มใบเสนอราคาใหม่สำหรับ “${c.name}”?`)) return
+    const groups = new Map<string, { category: string; btu: number | null; qty: number }>()
+    for (const u of jd.units.filter((x) => x.customer_id === c.id)) {
+      const k = `${u.category}|${u.btu ?? ''}`
+      groups.set(k, { category: u.category, btu: u.btu, qty: (groups.get(k)?.qty ?? 0) + 1 })
+    }
+    const list = groups.size ? [...groups.values()] : [{ category: '', btu: null, qty: 1 }]
+    const lines = await Promise.all(list.map((g) => svcLine(p.kind ?? 'clean', g.category, g.btu, g.qty, true)))
+    setDoc(() => ({ ...newDoc('', '', 'quotation'), customer: customerOf(c), customerId: c.id, lines }))
+    openDraft()
+  }
+  /** From a job: the receipt for its service charge (linked back to the job once it is created). */
+  const receiptForJob = (j: Job) => {
+    // a job made from a quotation is billed with that quotation
+    const q = jobLink(j).quote && saved.find((x) => x.id === j.receipt_id)
+    if (q) { setJobEdit(null); return issueReceipt(q.id, q.doc) }
+    const c = cs.list.find((x) => x.id === j.customer_id)
+    const first = j.items[0]
+    const d: QuoteDoc = {
+      ...newDoc('', '', 'receipt'),
+      customer: c ? customerOf(c) : { code: '', name: j.customer_name, taxId: '', branch: '', address: j.address, contact: j.contact, phone: j.phone, email: '' },
+      customerId: c?.id ?? '',
+      paidBy: j.pay_method === 'onsite' ? 'เงินสด' : 'โอนเงิน',
+      lines: [{
+        key: uid(), seriesId: 'svc', svc: { kind: j.kind, category: first?.category ?? '', btu: first?.btu ?? null }, btu: null,
+        title: svcTitle(j.kind), desc: itemsText(j.items),
+        qty: 1, unit: 'งาน', price: j.price, discount: 0, discountType: 'percent',
+      }],
+    }
+    setJobEdit(null)
+    push({ t: 'doc', id: null, doc: d, editing: true, owner: j.sale_id && j.sale_id !== me ? j.sale_id : undefined, jobId: j.id })
+  }
   const ownerName = isAdmin ? (q: SavedQuote) => (q.user_id && q.user_id !== me ? owners[q.user_id] ?? 'เซลส์' : null) : undefined
-  const cancelQuote = async (id: string, no: string) => {
-    if (!window.confirm(`ยกเลิกใบเสนอราคา ${no}?`)) return false
-    try { await setQuoteStatus(id, 'cancelled') } catch (e) { window.alert((e as Error).message); return false }
+  /** draft ⇄ confirmed. Only a confirmed quotation can be billed (billing note, receipt) or turned into a job. */
+  const setConfirmed = async (id: string, on: boolean) => {
+    const q = saved.find((x) => x.id === id)
+    const open = openJobsOf(id)
+    if (!on && open.length && !window.confirm(`กลับเป็นร่าง? งานบริการ ${open.length} งานที่สร้างจากใบนี้จะถูกยกเลิกด้วย`)) return false
+    try {
+      await setQuoteStatus(id, on ? 'confirmed' : 'draft')
+      if (on && q) await makeJobs(id, normalizeDoc(q.doc), q.user_id)
+      else await cancelJobs(open, 'ใบเสนอราคากลับเป็นร่าง')
+    } catch (e) { window.alert((e as Error).message); reload(); jd.reload(); return false }
     reload()
+    jd.reload()
+    return true
+  }
+  /** Jobs made from a quotation that are still to be done. */
+  const openJobsOf = (id: string) => jd.jobs.filter((j) => j.receipt_id === id && j.status !== 'done' && j.status !== 'cancelled')
+  const jobLog = (action: string, note: string) => ({ at: new Date().toISOString(), by: me, action, note })
+  const cancelJobs = async (jobs: Job[], note: string) => {
+    for (const j of jobs) await saveJob({ status: 'cancelled', log: [...j.log, jobLog('cancel', note)] }, j.id)
+  }
+  /** Confirming a quotation opens its service jobs: one per kind of service line, waiting for a date and a technician. */
+  const makeJobs = async (id: string, d: QuoteDoc, owner?: string | null) => {
+    const svc = d.lines.filter((l) => l.svc)
+    const made = new Set(jd.jobs.filter((j) => j.receipt_id === id && j.status !== 'cancelled').map((j) => j.kind))
+    const c = cs.list.find((x) => x.id === d.customerId)
+    const airs = d.lines.filter((l) => !l.svc && l.btu != null && !isKit(l.seriesId)).map((l) => ({
+      title: l.model || l.title, category: catalog.series.find((x) => x.id === l.seriesId)?.category ?? '', btu: l.btu ?? null, qty: Math.max(1, Math.round(l.qty)),
+    }))
+    for (const kind of [...new Set(svc.map((l) => l.svc!.kind as JobKind))]) {
+      if (made.has(kind)) continue
+      const lines = svc.filter((l) => l.svc!.kind === kind)
+      await saveJob({
+        kind, status: 'new', customer_id: d.customerId || null, receipt_id: id, sale_id: c?.ownerId ?? owner ?? me,
+        ...(c ? customerSnapshot(c) : { customer_name: d.customer.name, address: d.customer.address, contact: d.customer.contact, phone: d.customer.phone }),
+        price: Math.round(lines.reduce((a, l) => a + lineNet(l), 0) * 100) / 100,
+        items: kind === 'install' && airs.length ? airs
+          : lines.map((l) => ({ title: 'แอร์', category: l.svc!.category, btu: l.svc!.btu, qty: Math.max(1, Math.round(l.qty)) })),
+        log: [jobLog('create', `จากใบเสนอราคา ${d.no}`)],
+      }, null)
+    }
+  }
+  const issueInvoice = (id: string, d: QuoteDoc) => {
+    const done = invoiceOf(saved, id)
+    if (done) return push(viewOf(done.id, normalizeDoc(done.doc)))
+    const owner = saved.find((x) => x.id === id)?.user_id
+    push({ t: 'doc', id: null, doc: invoiceFrom(d, '', id), editing: true, owner: owner && owner !== me ? owner : undefined })
+  }
+  const cancelQuote = async (id: string, no: string) => {
+    const open = openJobsOf(id)
+    if (!window.confirm(`ยกเลิกใบเสนอราคา ${no}?${open.length ? ` งานบริการ ${open.length} งานที่สร้างจากใบนี้จะถูกยกเลิกด้วย` : ''}`)) return false
+    try { await setQuoteStatus(id, 'cancelled'); await cancelJobs(open, 'ยกเลิกใบเสนอราคา') } catch (e) { window.alert((e as Error).message); return false }
+    reload()
+    jd.reload()
     return true
   }
 
   /** After “สร้าง…” or “บันทึกการแก้ไข”: show the document. */
   const afterSave = (from: Screen, id: string, d: QuoteDoc) => {
     reload()
+    // a receipt issued from a job is linked to it
+    if (from.t === 'doc' && from.jobId && !from.id) saveJob({ receipt_id: id }, from.jobId).then(() => jd.reload(), () => {})
     if (from.t === 'draft') {
       setDoc(() => newDoc('', '', 'quotation'))
       return replaceTop(viewOf(id, d))
@@ -222,6 +347,16 @@ export default function App() {
     setDoc((d) => {
       if (d.lines.some((l) => l.ref === key))
         return { ...d, lines: d.lines.map((l) => (l.ref === key ? { ...l, qty: l.qty + 1 } : l)) }
+      if (s.kit) {
+        const size = `${btuText(r)} BTU`
+        const parts = (r.parts ?? []).map((p) => `${p.name} ${num(p.qty)} ${p.unit}`).join(', ')
+        const title = `ชุดแผงโซลาร์เซลล์ ${r.panelWatt ?? 650}W × ${r.panels ?? ''} แผง พร้อมอุปกรณ์ติดตั้ง`
+        const desc = [`สำหรับแอร์ SOLAR HYBRID ขนาด ${size}`, parts && `อุปกรณ์ในชุด: ${parts}`].filter(Boolean).join('\n')
+        return {
+          ...d,
+          lines: [...d.lines, { key: uid(), ref: key, seriesId: s.id, model: `ชุดแผงโซลาร์ ${size}`, btu: null, title, desc, qty: 1, unit: 'ชุด', list: r.price ?? 0, price: sellPrice(r.price ?? 0, pricingFor({ seriesId: s.id }, { ...defaultPricing, ...pricing })), discount: 0, discountType: 'percent' }],
+        }
+      }
       const cat = categoryById[s.category]
       const title = `${s.category === 'others' ? s.descTh || s.name : `แอร์${cat.th}`} STAR-AIRE${s.inverter ? ' Inverter' : ''}${r.btu ? ` ${num(r.btu)} BTU` : ''}`
       const spec = [s.refrigerant && `น้ำยา ${s.refrigerant}`, s.descTh.includes('เบอร์') && 'ฉลากเบอร์ 5', r.voltage, r.compressor].filter(Boolean).join(' · ')
@@ -239,11 +374,13 @@ export default function App() {
     { id: 'dashboard', label: 'ภาพรวม', icon: LayoutDashboard },
     { id: 'catalog', label: 'แคตตาล็อก', icon: Store },
     { id: 'quotes', label: 'ใบเสนอราคา', icon: FileText, badge: openDrafts },
+    { id: 'invoices', label: 'ใบวางบิล', icon: FileSpreadsheet },
     { id: 'receipts', label: 'ใบเสร็จรับเงิน', icon: ReceiptText },
     { id: 'customers', label: 'ลูกค้า', icon: Users },
     { id: 'jobs', label: 'งานบริการ', icon: ClipboardList, badge: jd.jobs.filter((j) => j.status === 'new' || j.status === 'reschedule').length },
     ...(isPartner ? [{ id: 'myjobs' as const, label: 'งานของฉัน', icon: HardHat }] : []),
-    ...(isAdmin ? [{ id: 'dealer' as const, label: 'ราคาทุน', icon: Wallet }, { id: 'partners' as const, label: 'ช่าง & ค่าแรง', icon: HandCoins }] : []),
+    { id: 'dealer' as const, label: 'ราคาทุน', icon: Wallet },
+    ...(isAdmin ? [{ id: 'partners' as const, label: 'ช่าง & ค่าแรง', icon: HandCoins }] : []),
   ]
 
   return (
@@ -270,6 +407,9 @@ export default function App() {
           <button onClick={() => setInfoOpen(true)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
             <Info size={17} /> ข้อมูลตัวแทน
           </button>
+          <button onClick={() => setAccountOpen(true)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+            <UserRoundPen size={17} /> <span className="min-w-0 flex-1 truncate text-left">บัญชีของฉัน<span className="block truncate text-[11px] font-normal text-slate-400">{member?.full_name || 'ตั้งชื่อและลายเซ็น'}</span></span>
+          </button>
           <button onClick={logout} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
             <LogOut size={17} /> <span className="min-w-0 flex-1 truncate text-left">ออกจากระบบ<span className="block truncate text-[11px] font-normal text-slate-400">{session?.user.email}</span></span>
           </button>
@@ -286,16 +426,29 @@ export default function App() {
         ))}
       </nav>
 
-      {(page === 'dashboard' || ((page === 'dealer' || page === 'partners') && !isAdmin) || (page === 'myjobs' && !isPartner)) && (
+      {page !== 'catalog' && (
+        <div className="no-print flex items-center gap-1 border-b border-slate-200 bg-white px-4 py-2 lg:hidden">
+          <StarLogo className="mr-auto" />
+          {isAdmin && (
+            <button onClick={() => setAdminOpen(true)} title="สมาชิก" aria-label="สมาชิก" className="relative rounded-xl p-2 text-slate-500 hover:bg-slate-100">
+              <ShieldCheck size={18} />
+              {pending > 0 && <span className="absolute right-0.5 top-0.5 rounded-full bg-star px-1 text-[10px] font-bold text-white">{pending}</span>}
+            </button>
+          )}
+          <button onClick={() => setAccountOpen(true)} title="บัญชีของฉัน (ชื่อและลายเซ็น)" aria-label="บัญชีของฉัน" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100"><UserRoundPen size={18} /></button>
+          <button onClick={logout} title="ออกจากระบบ" aria-label="ออกจากระบบ" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100"><LogOut size={18} /></button>
+        </div>
+      )}
+      {(page === 'dashboard' || (page === 'partners' && !isAdmin) || (page === 'myjobs' && !isPartner)) && (
         <main className="no-print mx-auto max-w-6xl space-y-5 px-4 pb-24 pt-6 lg:px-8">
           <Dashboard saved={saved} loading={listLoading} cartCount={doc.lines.length} onOpenCart={openDraft} onNewQuote={() => newOf('quotation')}
             onOpen={docActions.onOpen} onStatus={(st) => go('quotes', st)} onGoReceipts={() => go('receipts')} />
-          <JobsSummary jd={jd} customers={cs.list} onGo={() => go('jobs')} onNew={(p) => setJobEdit({ job: null, preset: p })} />
+          <JobsSummary jd={jd} customers={cs.list} onGo={() => go('jobs')} onNew={quoteForJob} />
         </main>
       )}
       {page === 'jobs' && (
         <main className="no-print mx-auto max-w-5xl px-4 pb-24 pt-6 lg:px-8">
-          <JobsPage jd={jd} customers={cs.list} onEdit={(j) => setJobEdit({ job: j })} onNew={(p) => setJobEdit({ job: null, preset: p })}
+          <JobsPage jd={jd} customers={cs.list} onEdit={(j) => setJobEdit({ job: j })} onNew={(p) => { if (p) quoteForJob(p) }}
             saleName={isAdmin ? (id) => (id && id !== me ? owners[id] ?? null : null) : undefined} />
         </main>
       )}
@@ -313,18 +466,23 @@ export default function App() {
         <main className="no-print mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
           <QuotesPage key={quotesFilter} initialFilter={quotesFilter} ownerName={ownerName} saved={saved} loading={listLoading} error={listError} reload={reload} onNew={() => newOf('quotation')}
             cartCount={doc.kind === 'quotation' ? doc.lines.length : 0} onOpenCart={openDraft}
-            {...docActions} onReceipt={(q) => issueReceipt(q.id, normalizeDoc(q.doc))} onCancel={(q) => cancelQuote(q.id, q.quote_no)} />
+            {...docActions} onReceipt={(q) => issueReceipt(q.id, normalizeDoc(q.doc))} onConfirm={(q) => setConfirmed(q.id, true)} onCancel={(q) => cancelQuote(q.id, q.quote_no)} />
         </main>
       )}
       {page === 'customers' && (
         <main className="no-print mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
           <CustomersPage cs={cs} saved={saved} isAdmin={isAdmin} owners={owners} onOpenDoc={docActions.onOpen} onNewQuote={quoteFor}
-            jd={jd} onNewJob={(p) => setJobEdit({ job: null, preset: p })} onOpenJob={(j) => setJobEdit({ job: j })} />
+            jd={jd} onNewJob={quoteForJob} onOpenJob={(j) => setJobEdit({ job: j })} />
         </main>
       )}
-      {page === 'dealer' && isAdmin && (
+      {page === 'dealer' && (
         <main className="no-print mx-auto max-w-5xl px-4 pb-24 pt-6 lg:px-8">
-          <DealerPricesPage dp={dp} />
+          <DealerPricesPage dp={dp} readOnly={!isAdmin} />
+        </main>
+      )}
+      {page === 'invoices' && (
+        <main className="no-print mx-auto max-w-6xl px-4 pb-24 pt-6 lg:px-8">
+          <InvoicesPage ownerName={ownerName} saved={saved} loading={listLoading} error={listError} reload={reload} onNew={() => newOf('invoice')} {...docActions} />
         </main>
       )}
       {page === 'receipts' && (
@@ -367,6 +525,7 @@ export default function App() {
                 <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-star px-1 text-[11px] font-bold">{quoteQty}</span>
               )}
             </button>
+            <button onClick={() => setAccountOpen(true)} title="บัญชีของฉัน (ชื่อและลายเซ็น)" aria-label="บัญชีของฉัน" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 lg:hidden"><UserRoundPen size={18} /></button>
             <button onClick={logout} title={`ออกจากระบบ (${session?.user.email ?? ''})`} aria-label="ออกจากระบบ" className="rounded-xl p-2 lg:hidden text-slate-500 hover:bg-slate-100 hover:text-slate-800">
               <LogOut size={17} />
             </button>
@@ -483,28 +642,35 @@ export default function App() {
       <SeriesDrawer key={open?.s.id} series={open?.s ?? null} highlight={open?.key} onClose={() => setOpen(null)} quote={quote} onAdd={addToQuote}
         onOpenQuote={() => { setOpen(null); openDraft() }} />
       {top?.t === 'draft' && (
-        <QuotePanel open onClose={back} doc={doc} setDoc={setDoc} savedId={null} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost={isAdmin}
+        <QuotePanel open onClose={back} doc={doc} setDoc={setDoc} savedId={null} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost issuerName={issuerName()}
           customers={cs.list} onCustomersChanged={cs.reload} onUnitsChanged={jd.reload}
           onSaved={(id, d) => afterSave(top, id, d)} onPickCatalog={() => go('catalog')} />
       )}
       {top?.t === 'doc' && top.editing && (
         <QuotePanel open onClose={back} doc={top.doc} setDoc={(fn) => setStack((s) => s.map((x, i) => (i === s.length - 1 && x.t === 'doc' ? { ...x, doc: fn(x.doc) } : x)))}
-          savedId={top.id} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost={isAdmin}
-          customers={cs.list} onCustomersChanged={cs.reload} onUnitsChanged={jd.reload} ownerId={top.owner} onSaved={(id, d) => afterSave(top, id, d)} />
+          savedId={top.id} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost
+          customers={cs.list} onCustomersChanged={cs.reload} onUnitsChanged={jd.reload} ownerId={top.owner} issuerId={top.owner ?? issuerOf(top.id)} issuerName={issuerName(top.owner ?? issuerOf(top.id))} onSaved={(id, d) => afterSave(top, id, d)} />
       )}
       {top?.t === 'doc' && !top.editing && top.id && (() => {
         const { id, doc: d } = top
-        const isDraftQuote = d.kind === 'quotation' && shownStatus(d) === 'draft'
+        const st = d.kind === 'quotation' ? shownStatus(d) : null
+        const billable = st === 'confirmed'
         return (
-          <DocView doc={d} co={co} onClose={back} onJob={d.kind === 'receipt' ? () => installJob(id, d) : undefined}
-            onEdit={() => push({ t: 'doc', id, doc: d, editing: true })}
-            onReceipt={isDraftQuote ? () => issueReceipt(id, d) : undefined}
-            onCancel={isDraftQuote ? async () => { if (await cancelQuote(id, d.no)) replaceTop(viewOf(id, { ...d, status: 'cancelled' })) } : undefined} />
+          <DocView doc={d} co={co} issuerId={issuerOf(id)} issuerName={issuerName(issuerOf(id))} onClose={back} onJob={d.kind === 'receipt' ? () => installJob(id, d) : undefined}
+            onEdit={lockedQuote(d) ? undefined : () => push({ t: 'doc', id, doc: d, editing: true })}
+            onReceipt={billable || (d.kind === 'invoice' && !receiptOf(saved, id, d)) ? () => issueReceipt(id, d) : undefined}
+            onInvoice={billable || (st === 'approved' && invoiceOf(saved, id)) ? () => issueInvoice(id, d) : undefined}
+            hasInvoice={!!invoiceOf(saved, id)}
+            tag={d.kind === 'invoice' ? BILL_STATE[billState(saved, id, d)] : st === 'confirmed' && invoiceOf(saved, id) ? { th: 'วางบิลแล้ว', cls: 'bg-slate-100 text-slate-600' } : undefined}
+            onConfirm={st === 'draft' ? async () => { if (await setConfirmed(id, true)) replaceTop(viewOf(id, { ...d, status: 'confirmed' })) } : undefined}
+            onUnconfirm={billable ? async () => { if (await setConfirmed(id, false)) replaceTop(viewOf(id, { ...d, status: 'draft' })) } : undefined}
+            onCancel={st === 'draft' || billable ? async () => { if (await cancelQuote(id, d.no)) replaceTop(viewOf(id, { ...d, status: 'cancelled' })) } : undefined} />
         )
       })()}
+      {accountOpen && <AccountDialog co={co} onClose={() => setAccountOpen(false)} />}
       {jobEdit && (
         <JobEditor key={jobEdit.job?.id ?? 'new'} job={jobEdit.job} preset={jobEdit.preset} jd={jd} customers={cs.list} onCustomersChanged={cs.reload}
-          isAdmin={isAdmin} me={me} onClose={() => setJobEdit(null)} onSaved={() => { setJobEdit(null); jd.reload() }} />
+          isAdmin={isAdmin} me={me} link={jobLink(jobEdit.job)} onReceipt={receiptForJob} onOpenReceipt={(rid) => { const q = saved.find((x) => x.id === rid); if (q) { setJobEdit(null); push(viewOf(q.id, q.doc)) } }} onClose={() => setJobEdit(null)} onSaved={() => { setJobEdit(null); jd.reload() }} />
       )}
       <AdminPanel open={adminOpen} onClose={() => { setAdminOpen(false); refreshPending() }} />
       <InfoDrawer open={infoOpen} onClose={() => setInfoOpen(false)} />

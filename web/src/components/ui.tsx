@@ -23,7 +23,7 @@ export function SeriesBadges({ s, full }: { s: Series; full?: boolean }) {
   const parts = s.warranty.find((w) => w.includes('อะไหล่') && !w.includes('คอมเพรสเซอร์'))?.match(/(\d+)\s*ปี/)?.[1]
   return (
     <div className="flex flex-wrap gap-1">
-      {s.inverter ? <Badge tone="violet">INVERTER</Badge> : <Badge>FIXED SPEED</Badge>}
+      {s.kit ? <Badge tone="blue">ชุดแผง + อุปกรณ์</Badge> : s.inverter ? <Badge tone="violet">INVERTER</Badge> : <Badge>FIXED SPEED</Badge>}
       {s.refrigerant && <Badge tone="green">{s.refrigerant.replace(/^R\s*/, 'R-')}</Badge>}
       {s.descTh.includes('เบอร์') && <Badge tone="amber">เบอร์ 5</Badge>}
       {s.category === 'solar' && <Badge tone="amber">☀ SOLAR</Badge>}

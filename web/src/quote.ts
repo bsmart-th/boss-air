@@ -1,5 +1,5 @@
 import type { Company, Customer, DocKind, DocStatus, QuoteDoc, QuoteLine, Series } from './types'
-import { catalog } from './lib'
+import { catalog, isKit } from './lib'
 
 /** The company this site issues documents for — used wherever the profile leaves a field empty. */
 export const emptyCompany: Company = {
@@ -73,6 +73,7 @@ export function normalizeLine(l: Partial<QuoteLine> & { label?: string }): Quote
     discountType: l.discountType ?? 'baht',
     ...(l.cost != null ? { cost: Number(l.cost) } : {}),
     ...(l.list != null ? { list: Number(l.list) } : {}),
+    ...(l.svc ? { svc: l.svc } : {}),
   }
 }
 
@@ -195,8 +196,8 @@ export const unitInputVat = (list: number, p: Pricing, ref?: string) => {
   const dealer = dealerPrice(list, p, ref)
   return r2(dealer - exVat(dealer) + (p.shipVat ? p.ship - exVat(p.ship) : 0))
 }
-/** Shipping is per air-conditioner; accessories travel with it. */
-export const pricingFor = (l: Pick<QuoteLine, 'seriesId'>, p: Pricing): Pricing => (l.seriesId === 'acc' ? { ...p, ship: 0 } : p)
+/** Shipping is per air-conditioner; accessories and solar panel kits travel with it. */
+export const pricingFor = (l: Pick<QuoteLine, 'seriesId'>, p: Pricing): Pricing => (l.seriesId === 'acc' || isKit(l.seriesId) ? { ...p, ship: 0 } : p)
 /** Selling price of a catalog line under the current pricing (null for own lines). */
 export const lineSellPrice = (l: QuoteLine, p: Pricing) => (l.list != null ? sellPrice(l.list, pricingFor(l, p)) : null)
 /** Cost of a line before VAT: catalog lines from the pricing, own lines from what was typed. */
@@ -394,6 +395,7 @@ export function bahtText(amount: number) {
 export type ShownStatus = DocStatus | 'expired'
 export const STATUS: Record<ShownStatus, { th: string; cls: string }> = {
   draft: { th: 'ร่าง', cls: 'bg-slate-100 text-slate-700' },
+  confirmed: { th: 'ยืนยันแล้ว', cls: 'bg-sky-50 text-sky-800 ring-1 ring-sky-200' },
   approved: { th: 'อนุมัติ', cls: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
   cancelled: { th: 'ยกเลิก', cls: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200' },
   expired: { th: 'หมดอายุ', cls: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' },
@@ -412,6 +414,36 @@ export function receiptFrom(q: QuoteDoc, no: string, sourceId: string): QuoteDoc
     customer: q.customer, lines: q.lines, discount: q.discount, discountType: q.discountType, withholding: q.withholding,
     seller: q.seller, signed: q.signed, refNo: q.no, sourceId, customerId: q.customerId,
   }
+}
+
+/** A billing note made from a confirmed quotation (same customer and lines, refers to its number). */
+export function invoiceFrom(q: QuoteDoc, no: string, sourceId: string): QuoteDoc {
+  return {
+    ...newDoc(no, '', 'invoice'),
+    customer: q.customer, lines: q.lines, discount: q.discount, discountType: q.discountType, withholding: q.withholding,
+    seller: q.seller, signed: q.signed, refNo: q.no, sourceId, customerId: q.customerId,
+  }
+}
+
+/** The receipt that settles a quotation or billing note (issued from it, or from the same quotation). */
+export function receiptOf<T extends { id: string; doc: QuoteDoc }>(all: T[], id: string, d: QuoteDoc): T | undefined {
+  const src = d.kind === 'invoice' ? d.sourceId : id
+  return all.find((x) => x.doc.kind === 'receipt' && ((!!src && x.doc.sourceId === src) || (d.kind === 'invoice' && !!d.no && x.doc.refNo === d.no)))
+}
+/** The billing note issued from a quotation. */
+export const invoiceOf = <T extends { id: string; doc: QuoteDoc }>(all: T[], quoteId: string) =>
+  all.find((x) => x.doc.kind === 'invoice' && x.doc.sourceId === quoteId)
+
+export type BillState = 'paid' | 'overdue' | 'open'
+export const BILL_STATE: Record<BillState, { th: string; cls: string }> = {
+  paid: { th: 'เก็บเงินแล้ว', cls: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
+  overdue: { th: 'เกินกำหนด', cls: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200' },
+  open: { th: 'รอเก็บเงิน', cls: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' },
+}
+/** A billing note is paid once it has a receipt; past its due date it is overdue. */
+export function billState<T extends { id: string; doc: QuoteDoc }>(all: T[], id: string, d: QuoteDoc, today = todayIso()): BillState {
+  if (receiptOf(all, id, d)) return 'paid'
+  return addDays(d.date, d.validDays || 0) < today ? 'overdue' : 'open'
 }
 
 /** Copy of a document as a new draft: new number, today's date, no status or links. */

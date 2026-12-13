@@ -1,10 +1,47 @@
 import { useState } from 'react'
 import { ArrowRight, Check, ExternalLink, FileText, Plus, ShieldCheck, Sparkles, Table2 } from 'lucide-react'
 import type { QuoteLine, Row, Series } from '../types'
-import { baht, categoryById, num } from '../lib'
+import { baht, btuText, categoryById, num } from '../lib'
 import { Badge, Drawer, Segmented, SeriesBadges } from './ui'
 
-type Tab = 'price' | 'spec' | 'terms'
+type Tab = 'price' | 'spec'
+
+/** Solar panel kits: what is in the kit for each air-con size. */
+function KitParts({ rows }: { rows: Row[] }) {
+  // the biggest kit has every part, so its order is the order of the sheet
+  const names = [...new Map([...rows].sort((x, y) => (y.parts?.length ?? 0) - (x.parts?.length ?? 0)).flatMap((r) => r.parts ?? []).map((p) => [p.name, p.unit])).entries()]
+  return (
+    <div>
+      <div className="mb-2 px-2 text-xs font-semibold text-slate-500">อุปกรณ์ในชุด แยกตามขนาดแอร์ (BTU)</div>
+      <div className="overflow-x-auto rounded-xl ring-1 ring-slate-200">
+        <table className="w-full text-sm tabular">
+          <thead className="bg-slate-50 text-[11px] text-slate-500">
+            <tr>
+              <th className="px-3 py-2 text-left font-semibold">รายการ</th>
+              <th className="px-2 py-2 text-left font-semibold">หน่วย</th>
+              {rows.map((r, i) => <th key={i} className="whitespace-nowrap px-2 py-2 text-right font-semibold">{btuText(r)}</th>)}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            <tr>
+              <td className="whitespace-nowrap px-3 py-2 font-medium text-slate-800">PV Module {rows[0]?.panelWatt ?? 650} W</td>
+              <td className="px-2 py-2 text-slate-500">แผง</td>
+              {rows.map((r, i) => <td key={i} className="px-2 py-2 text-right font-semibold text-navy-900">{r.panels ?? '—'}</td>)}
+            </tr>
+            {names.map(([name, unit]) => (
+              <tr key={name}>
+                <td className="whitespace-nowrap px-3 py-2 text-slate-700">{name}</td>
+                <td className="px-2 py-2 text-slate-500">{unit}</td>
+                {rows.map((r, i) => <td key={i} className="px-2 py-2 text-right text-slate-600">{r.parts?.find((p) => p.name === name)?.qty ?? '—'}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 px-2 text-xs text-slate-500">เลือกชุดตามขนาดบีทียูของแอร์ SOLAR HYBRID · ราคาจากตารางชุดแผงโซลาร์ (แยกจากแฟ้มราคา)</p>
+    </div>
+  )
+}
 
 export function SeriesDrawer({
   series,
@@ -28,6 +65,7 @@ export function SeriesDrawer({
   const hasSplit = s.tables.some((t) => t.rows.some((r) => r.fancoilPrice != null))
   const hasCfm = s.tables.some((t) => t.rows.some((r) => r.cfm != null))
   const hasSeer = s.tables.some((t) => t.rows.some((r) => r.seer != null))
+  const kit = !!s.kit
   const hasBtu = s.tables.some((t) => t.rows.some((r) => r.btu != null))
   const inQuote = new Set(quote.map((q) => q.ref))
 
@@ -50,8 +88,7 @@ export function SeriesDrawer({
               onChange={setTab}
               options={[
                 { value: 'price', label: <span className="flex items-center gap-1"><Table2 size={13} />ราคา</span> },
-                { value: 'spec', label: <span className="flex items-center gap-1"><FileText size={13} />สเปค</span> },
-                { value: 'terms', label: <span className="flex items-center gap-1"><ShieldCheck size={13} />ประกัน/หมายเหตุ</span> },
+                ...(s.specPages.length ? [{ value: 'spec' as Tab, label: <span className="flex items-center gap-1"><FileText size={13} />สเปค</span> }] : []),
               ]}
             />
           </div>
@@ -66,10 +103,12 @@ export function SeriesDrawer({
                   <table className="w-full text-sm tabular">
                     <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
                       <tr>
-                        {hasBtu && <th className="px-3 py-2 text-right font-semibold">BTU/hr</th>}
+                        {hasBtu && <th className="px-3 py-2 text-right font-semibold">{kit ? 'ขนาดแอร์ (BTU)' : 'BTU/hr'}</th>}
                         {hasCfm && <th className="px-2 py-2 text-right font-semibold">CFM</th>}
                         {hasSeer && <th className="px-2 py-2 text-right font-semibold">SEER</th>}
-                        <th className="px-3 py-2 text-left font-semibold">รุ่น (Condensing / Fancoil)</th>
+                        <th className="px-3 py-2 text-left font-semibold">{kit ? 'ชุด' : 'รุ่น (Condensing / Fancoil)'}</th>
+                        {kit && <th className="px-2 py-2 text-right font-semibold">แผง</th>}
+                        {kit && <th className="px-2 py-2 text-right font-semibold">อุปกรณ์</th>}
                         {hasSplit && <th className="px-2 py-2 text-right font-semibold">แฟนคอยล์</th>}
                         {hasSplit && <th className="px-2 py-2 text-right font-semibold">คอนเดนซิ่ง</th>}
                         <th className="px-3 py-2 text-right font-semibold">ราคารวม</th>
@@ -85,7 +124,7 @@ export function SeriesDrawer({
                             key={ri}
                             className={`group transition hover:bg-navy-50/60 ${highlight === key ? 'bg-amber-50' : ''}`}
                           >
-                            {hasBtu && <td className="px-3 py-2.5 text-right font-semibold text-navy-900">{num(r.btu)}</td>}
+                            {hasBtu && <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold text-navy-900">{btuText(r)}</td>}
                             {hasCfm && <td className="px-2 py-2.5 text-right text-slate-500">{num(r.cfm)}</td>}
                             {hasSeer && <td className="px-2 py-2.5 text-right text-slate-500">{r.seer ?? '—'}</td>}
                             <td className="px-3 py-2.5">
@@ -96,6 +135,8 @@ export function SeriesDrawer({
                                 {r.extra && <span className="text-[11px] text-slate-500">{r.extra}</span>}
                               </div>
                             </td>
+                            {kit && <td className="px-2 py-2.5 text-right text-slate-500">{num(r.panelPrice)}</td>}
+                            {kit && <td className="px-2 py-2.5 text-right text-slate-500">{num(r.equipPrice)}</td>}
                             {hasSplit && <td className="px-2 py-2.5 text-right text-slate-500">{num(r.fancoilPrice)}</td>}
                             {hasSplit && <td className="px-2 py-2.5 text-right text-slate-500">{num(r.condensingPrice)}</td>}
                             <td className="whitespace-nowrap px-3 py-2.5 text-right text-base font-bold text-navy-800">{baht(r.price)}</td>
@@ -121,10 +162,36 @@ export function SeriesDrawer({
                 </div>
               </div>
             ))}
-            <p className="px-2 text-xs text-slate-500">
-              ราคารวมภาษีมูลค่าเพิ่ม 7% แล้ว · ราคาขายส่งสุทธิถึงตัวแทนจำหน่าย · มีผล {`2 ก.พ. 2569`} · อ้างอิงแฟ้มราคาหน้า{' '}
-              {s.priceListPage ?? '-'} (PDF หน้า {s.pricePage})
-            </p>
+            {kit ? <KitParts rows={s.tables.flatMap((t) => t.rows)} /> : (
+              <p className="px-2 text-xs text-slate-500">
+                ราคารวมภาษีมูลค่าเพิ่ม 7% แล้ว · ราคาขายส่งสุทธิถึงตัวแทนจำหน่าย · มีผล {`2 ก.พ. 2569`} · อ้างอิงแฟ้มราคาหน้า{' '}
+                {s.priceListPage ?? '-'} (PDF หน้า {s.pricePage})
+              </p>
+            )}
+            {(s.warranty.length > 0 || s.notes.length > 0) && (
+              <div className="grid gap-4 px-2 text-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                {s.warranty.length > 0 && (
+                  <section>
+                    <h3 className="mb-2 font-semibold text-navy-900">การรับประกัน</h3>
+                    <ul className="space-y-1.5">
+                      {s.warranty.map((w, i) => (
+                        <li key={i} className="flex gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-emerald-900">
+                          <ShieldCheck size={16} className="mt-0.5 shrink-0" /> {w}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                {s.notes.length > 0 && (
+                  <section>
+                    <h3 className="mb-2 font-semibold text-navy-900">หมายเหตุ</h3>
+                    <ul className="list-disc space-y-1 pl-5 text-slate-700 marker:text-slate-300">
+                      {s.notes.map((n, i) => <li key={i}>{n}</li>)}
+                    </ul>
+                  </section>
+                )}
+              </div>
+            )}
             {(s.features.length > 0 || s.specPages.length > 0) && (
               <div className="flex gap-4">
                 {s.specPages[0] && (
@@ -139,7 +206,7 @@ export function SeriesDrawer({
                       <li key={f} className="flex gap-1.5"><span className="text-navy-500">•</span>{f}</li>
                     ))}
                   </ul>
-                  <div className="mt-2 text-xs text-slate-500">แตะภาพหน้าสเปคเพื่อดูเต็มหน้า (ต้นฉบับจากแฟ้มราคา)</div>
+                  <div className={`mt-2 text-xs text-slate-500 ${s.specPages.length ? '' : 'hidden'}`}>แตะภาพหน้าสเปคเพื่อดูเต็มหน้า (ต้นฉบับจากแฟ้มราคา)</div>
                 </div>
               </div>
             )}
@@ -163,30 +230,6 @@ export function SeriesDrawer({
           </div>
         )}
 
-        {tab === 'terms' && (
-          <div className="space-y-5 px-5 py-5 text-sm sm:px-6">
-            {s.warranty.length > 0 && (
-              <section>
-                <h3 className="mb-2 font-semibold text-navy-900">การรับประกัน</h3>
-                <ul className="space-y-1.5">
-                  {s.warranty.map((w, i) => (
-                    <li key={i} className="flex gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-emerald-900">
-                      <ShieldCheck size={16} className="mt-0.5 shrink-0" /> {w}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            <section>
-              <h3 className="mb-2 font-semibold text-navy-900">หมายเหตุ</h3>
-              <ul className="list-disc space-y-1 pl-5 text-slate-700 marker:text-slate-300">
-                {s.notes.map((n, i) => (
-                  <li key={i}>{n}</li>
-                ))}
-              </ul>
-            </section>
-          </div>
-        )}
       </div>
       <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3.5 sm:px-7">
         <span className="text-sm text-slate-600">ในใบเสนอราคา: <b className="text-navy-900">{s.tables.reduce((a, t, ti) => a + t.rows.filter((_, ri) => inQuote.has(`${s.id}-${ti}-${ri}`)).length, 0)} รายการ</b> จากซีรีส์นี้</span>

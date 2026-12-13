@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Check, Loader2, Save, Search, Undo2 } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
-import { loadDealerPrices, saveDealerPrices } from '../db'
-import { catalog, categoryById, items, num, useLocalState } from '../lib'
+import { PricingSection } from './QuotePanel'
+import { loadCompanyDealerPrices, loadDealerPrices, saveDealerPrices } from '../db'
+import { btuText, catalog, categoryById, items, useLocalState } from '../lib'
 import { defaultPricing, exVat, money, pricingFor, sellPrice, unitCost, type Pricing } from '../quote'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const accessories = (): { group: string; item: string; pricePerSet: number }[] => (catalog.accessories as any)?.options ?? []
 
-/** Dealer prices recorded by the signed-in user (incl. VAT, by catalog item key). */
-/** Only admins record dealer prices; for everyone else this stays empty. */
-export function useDealerPrices(enabled: boolean) {
+/** Dealer prices (incl. VAT, by catalog item key). Admins record their own; sales read the company's and cannot change them. */
+export function useDealerPrices(enabled: boolean, canEdit: boolean) {
   const { session } = useAuth()
   const userId = session?.user.id ?? ''
   const [prices, setPrices] = useState<Record<string, number>>({})
@@ -18,14 +18,15 @@ export function useDealerPrices(enabled: boolean) {
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     if (!userId || !enabled) return
-    loadDealerPrices(userId)
+    ;(canEdit ? loadDealerPrices(userId) : loadCompanyDealerPrices())
       .then((p) => { setPrices(p); setLoaded(true) })
       .catch((e) => setError((e as Error).message))
-  }, [userId, enabled])
+  }, [userId, enabled, canEdit])
   const save = useCallback(async (next: Record<string, number>) => {
+    if (!canEdit) throw new Error('แก้ไขราคาทุนได้เฉพาะแอดมิน')
     await saveDealerPrices(userId, next)
     setPrices(next)
-  }, [userId])
+  }, [userId, canEdit])
   return { prices, loaded, error, save }
 }
 export type DealerPricesState = ReturnType<typeof useDealerPrices>
@@ -38,8 +39,8 @@ const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 
 interface Entry { key: string; group: string; groupSub: string; label: string; sub: string; list: number }
 
 /** Page: record what STAR-AIRE charges you per model (incl. VAT). Used as the cost in profit figures. */
-export function DealerPricesPage({ dp }: { dp: DealerPricesState }) {
-  const [stored] = useLocalState<Pricing>('pref.pricing', defaultPricing)
+export function DealerPricesPage({ dp, readOnly = false }: { dp: DealerPricesState; readOnly?: boolean }) {
+  const [stored, setStored] = useLocalState<Pricing>('pref.pricing', defaultPricing)
   const pricing: Pricing = { ...defaultPricing, ...stored }
   const pct = pricing.dealer
   const [focused, setFocused] = useState<string | null>(null)
@@ -57,7 +58,7 @@ export function DealerPricesPage({ dp }: { dp: DealerPricesState }) {
         key: it.key,
         group: it.series.name,
         groupSub: `${categoryById[it.series.category]?.th ?? ''}${it.series.inverter ? ' · Inverter' : ''}`,
-        label: it.btu ? `${num(it.btu)} BTU` : (it.model ?? it.series.name),
+        label: it.btu ? `${btuText(it)} BTU` : (it.model ?? it.series.name),
         sub: [it.btu ? it.model : '', it.voltage && it.voltage !== '220V' ? it.voltage : ''].filter(Boolean).join(' · '),
         list: it.price ?? 0,
         cat: it.series.category,
@@ -116,12 +117,21 @@ export function DealerPricesPage({ dp }: { dp: DealerPricesState }) {
         <div className="mr-auto">
           <h1 className="text-2xl font-bold text-navy-900">ราคาทุน (Dealer)</h1>
           <p className="mt-0.5 max-w-2xl text-sm text-slate-500">
-            ราคาที่ STAR-AIRE ขายให้คุณจริง <b>รวม VAT</b> ใช้คิดทุนและกำไรในใบเสนอราคา · เห็นเฉพาะคุณ ไม่พิมพ์ลงเอกสาร ·
-            รุ่นที่เว้นว่างจะคิดจากราคาแคตตาล็อก − {pct}%
+            {readOnly
+              ? <>ราคาที่ STAR-AIRE ขายให้บริษัท <b>รวม VAT</b> · ดูได้อย่างเดียว แก้ไขได้เฉพาะแอดมิน · ไม่พิมพ์ลงเอกสาร · รุ่นที่ยังไม่มีราคาทุนแสดงค่าประมาณจากราคาแคตตาล็อก − {pct}%</>
+              : <>ราคาที่ STAR-AIRE ขายให้คุณจริง <b>รวม VAT</b> ใช้คิดทุนและกำไรในใบเสนอราคา · แอดมินแก้ไขได้ เซลส์ดูได้อย่างเดียว · ไม่พิมพ์ลงเอกสาร ·
+            รุ่นที่เว้นว่างจะคิดจากราคาแคตตาล็อก − {pct}%</>}
           </p>
         </div>
-        <div className="text-sm text-slate-500">กรอกแล้ว <b className="text-navy-900">{filled}</b> / {entries.length} รุ่น</div>
+        <div className="text-sm text-slate-500">{readOnly ? 'มีราคาทุนแล้ว' : 'กรอกแล้ว'} <b className="text-navy-900">{filled}</b> / {entries.length} รุ่น</div>
       </div>
+
+      {/* how selling prices and estimated costs are worked out (was in the quotation editor) */}
+      {!readOnly && (
+        <div className="bg-white">
+          <PricingSection pricing={{ ...pricing, prices: dp.prices }} setP={(p) => setStored((x) => ({ ...defaultPricing, ...x, ...p }))} />
+        </div>
+      )}
 
       {(dp.error || error) && <div className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-rose-200">{error ?? dp.error}</div>}
 
@@ -139,7 +149,7 @@ export function DealerPricesPage({ dp }: { dp: DealerPricesState }) {
         </select>
         <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-600">
           <input type="checkbox" checked={onlyEmpty} onChange={(e) => setOnlyEmpty(e.target.checked)} className="h-4 w-4 accent-navy-800" />
-          เฉพาะที่ยังไม่กรอก
+          {readOnly ? 'เฉพาะที่ยังไม่มีราคาทุน' : 'เฉพาะที่ยังไม่กรอก'}
         </label>
       </div>
 
@@ -153,7 +163,7 @@ export function DealerPricesPage({ dp }: { dp: DealerPricesState }) {
               <div className="flex items-baseline gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-2">
                 <span className="font-bold text-navy-900">{g}</span>
                 <span className="text-xs text-slate-400">{es[0].groupSub}</span>
-                {(() => {
+                {!readOnly && (() => {
                   const empty = es.filter((e) => !(parse(value(e.key)) > 0))
                   return (
                     <button onClick={() => fillSuggested(empty)} disabled={!empty.length}
@@ -173,7 +183,7 @@ export function DealerPricesPage({ dp }: { dp: DealerPricesState }) {
                   const v = parse(value(e.key))
                   const off = v > 0 && e.list ? Math.round((1 - v / e.list) * 10000) / 100 : null
                   // profit when sold at the price the quotation would use; blank cost = dealer % estimate
-                  const p = pricingFor({ seriesId: e.key.startsWith('acc-') ? 'acc' : undefined }, { ...pricing, prices: v > 0 ? { [e.key]: v } : {} })
+                  const p = pricingFor({ seriesId: e.key.startsWith('acc-') ? 'acc' : e.key.split('-')[0] }, { ...pricing, prices: v > 0 ? { [e.key]: v } : {} })
                   const sell = sellPrice(e.list, p)
                   const profit = Math.round((exVat(sell) - unitCost(e.list, p, e.key)) * 100) / 100
                   const margin = sell ? Math.round((profit / exVat(sell)) * 1000) / 10 : 0
@@ -185,6 +195,11 @@ export function DealerPricesPage({ dp }: { dp: DealerPricesState }) {
                         {e.sub && <div className="truncate text-xs text-slate-500">{e.sub}</div>}
                       </div>
                       <div className="text-right text-sm text-slate-500 tabular">{money(e.list)}</div>
+                      {readOnly ? (
+                        <div className={`col-span-2 text-right text-sm tabular sm:col-span-1 ${v > 0 ? 'font-semibold text-navy-900' : 'text-slate-300'}`} title={v > 0 ? undefined : 'ยังไม่มีราคาทุน — ค่าประมาณ'}>
+                          {fmt(v > 0 ? v : Math.round(e.list * (1 - pct / 100) * 100) / 100)}
+                        </div>
+                      ) : (
                       <input type="text" inputMode="decimal" aria-label={`ราคาทุน ${e.group} ${e.label}`}
                         value={focused === e.key ? value(e.key) : value(e.key) ? fmt(v) : ''}
                         placeholder={fmt(Math.round(e.list * (1 - pct / 100) * 100) / 100)}
@@ -192,6 +207,7 @@ export function DealerPricesPage({ dp }: { dp: DealerPricesState }) {
                         onBlur={() => setFocused(null)}
                         onChange={(ev) => setDraft((d) => ({ ...d, [e.key]: ev.target.value.replace(/[^\d.,]/g, '') }))}
                         className={`col-span-2 w-full rounded-lg border px-2.5 py-1.5 text-right text-sm tabular outline-none placeholder:text-slate-300 focus:border-navy-500 focus:ring-2 focus:ring-navy-100 sm:col-span-1 ${changed ? 'border-amber-400 bg-amber-50' : 'border-slate-300 bg-white'}`} />
+                      )}
                       <div className="col-span-2 text-right text-xs tabular sm:col-span-1 sm:text-sm">
                         {off != null ? <span className={off < 0 ? 'text-rose-600' : 'text-emerald-700'}>{off}%</span> : <span className="text-slate-300">{pct}%</span>}
                       </div>
@@ -209,6 +225,7 @@ export function DealerPricesPage({ dp }: { dp: DealerPricesState }) {
       )}
 
       {/* save bar */}
+      <div className={readOnly ? 'hidden' : undefined}>
       <div className="sticky bottom-16 z-20 flex items-center gap-3 rounded-2xl bg-navy-900 px-4 py-3 text-white shadow-2xl shadow-navy-900/30 lg:bottom-4">
         <span className="flex-1 text-sm">{dirty.length ? `แก้ไข ${dirty.length} รุ่น ยังไม่ได้บันทึก` : saving === 'saved' ? 'บันทึกแล้ว' : 'ช่องว่าง = ใช้ส่วนลด % จากหน้าตั้งราคา'}</span>
         {dirty.length > 0 && (
@@ -221,6 +238,7 @@ export function DealerPricesPage({ dp }: { dp: DealerPricesState }) {
           {saving === 'saving' ? <Loader2 size={15} className="animate-spin" /> : saving === 'saved' && !dirty.length ? <Check size={15} /> : <Save size={15} />}
           บันทึกราคาทุน
         </button>
+      </div>
       </div>
     </div>
   )

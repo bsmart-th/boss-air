@@ -78,17 +78,14 @@ export function JobsPage({ jd, customers, onEdit, onNew, saleName }: {
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
           <h1 className="text-2xl font-bold text-navy-900">งานบริการ</h1>
-          <p className="mt-0.5 text-sm text-slate-500">ติดตั้ง ล้าง ซ่อม · มอบหมายช่าง นัดวัน และยืนยันเมื่อช่างขอเลื่อน</p>
+          <p className="mt-0.5 text-sm text-slate-500">มอบหมายช่าง นัดวัน และยืนยันเมื่อช่างขอเลื่อน · งานใหม่เกิดเองเมื่อยืนยันใบเสนอราคาที่มีรายการงานบริการ</p>
         </div>
         <button onClick={jd.reload} title="โหลดใหม่" aria-label="โหลดใหม่" className="rounded-xl p-2.5 text-slate-500 ring-1 ring-slate-200 hover:bg-white"><RefreshCw size={16} /></button>
-        <button onClick={() => onNew()} className="flex items-center gap-2 rounded-xl bg-navy-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-900">
-          <Plus size={16} /> สร้างงาน
-        </button>
       </div>
 
       {due.length > 0 && (
         <section className="rounded-2xl bg-sky-50 p-3 ring-1 ring-sky-200">
-          <div className="mb-2 flex items-center gap-2 px-1 text-sm font-bold text-sky-900"><Sparkles size={16} /> ถึงรอบล้างแอร์ ({due.length}) — โทรนัดลูกค้า แล้วกดสร้างงาน</div>
+          <div className="mb-2 flex items-center gap-2 px-1 text-sm font-bold text-sky-900"><Sparkles size={16} /> ถึงรอบล้างแอร์ ({due.length}) — โทรนัดลูกค้า แล้วออกใบเสนอราคา</div>
           <ul className="space-y-1">
             {due.map(({ c, due: d, lastClean }) => (
               <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-white px-3 py-2 text-sm">
@@ -97,7 +94,7 @@ export function JobsPage({ jd, customers, onEdit, onNew, saleName }: {
                 <span className={`text-xs ${d < today ? 'font-semibold text-rose-700' : 'text-slate-500'}`}>
                   ครบรอบ {thaiDate(d)}{lastClean ? ` · ล้างล่าสุด ${thaiDate(lastClean)}` : ''}
                 </span>
-                <button onClick={() => onNew({ customer_id: c.id, kind: 'clean' })} className="ml-auto rounded-lg bg-sky-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-800">สร้างงานล้าง</button>
+                <button onClick={() => onNew({ customer_id: c.id, kind: 'clean' })} className="ml-auto rounded-lg bg-sky-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-800">เสนอราคาล้าง</button>
               </li>
             ))}
           </ul>
@@ -131,7 +128,7 @@ export function JobsPage({ jd, customers, onEdit, onNew, saleName }: {
       ) : shown.length === 0 ? (
         <div className="rounded-2xl bg-white py-16 text-center text-sm text-slate-500 ring-1 ring-slate-200">
           <ClipboardList className="mx-auto mb-2 text-slate-300" />
-          {jd.jobs.length ? 'ไม่มีงานในหมวดนี้' : 'ยังไม่มีงาน — กด “สร้างงาน” หรือสร้างจากใบเสร็จ / หน้าลูกค้า'}
+          {jd.jobs.length ? 'ไม่มีงานในหมวดนี้' : 'ยังไม่มีงาน — งานจะขึ้นที่นี่เมื่อยืนยันใบเสนอราคาที่มีรายการงานบริการ'}
         </div>
       ) : (
         <div className="space-y-4">
@@ -175,7 +172,7 @@ export function JobsPage({ jd, customers, onEdit, onNew, saleName }: {
 
 /* ── job editor (admins and sales) ── */
 
-export function JobEditor({ job, preset, jd, customers, onCustomersChanged, isAdmin, me, onClose, onSaved }: {
+export function JobEditor({ job, preset, jd, customers, onCustomersChanged, isAdmin, me, onClose, onSaved, onReceipt, onOpenReceipt, link }: {
   job: Job | null
   preset?: JobInput
   jd: JobsData
@@ -185,6 +182,11 @@ export function JobEditor({ job, preset, jd, customers, onCustomersChanged, isAd
   me: string
   onClose: () => void
   onSaved: () => void
+  /** issue the receipt for this job's service charge */
+  onReceipt?: (j: Job) => void
+  onOpenReceipt?: (receiptId: string) => void
+  /** the documents behind this job: the quotation it came from and / or its receipt */
+  link?: { quote?: { id: string; no: string }; receiptId?: string }
 }) {
   const start: JobInput = job ?? { kind: 'clean', status: 'new', items: [], price: 0, pay_method: 'transfer', note: '', ...preset }
   const [f, setF] = useState<JobInput>(start)
@@ -413,6 +415,19 @@ export function JobEditor({ job, preset, jd, customers, onCustomersChanged, isAd
               {job.done_note && <div className="mt-0.5">{job.done_note}</div>}
               {job.pay_method === 'onsite' && <div className="mt-0.5 text-xs">ช่างเก็บเงินหน้างาน {money(job.collected)} บาท · {job.remitted ? 'ส่งเข้าบริษัทแล้ว' : 'ยังไม่ส่งเข้าบริษัท'}</div>}
               {isAdmin && <div className="mt-0.5 text-xs">ค่าแรงช่าง {job.partner_fee == null ? 'ยังไม่มีในตาราง' : `${money(job.partner_fee)} บาท`} · {job.partner_paid_at ? 'จ่ายแล้ว' : 'ยังไม่จ่าย'}</div>}
+            </div>
+          )}
+
+          {job && status !== 'cancelled' && (link?.receiptId || link?.quote || (onReceipt && job.price > 0)) && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600 ring-1 ring-slate-200">
+              <span className="min-w-[10rem] flex-1">
+                {link?.quote && <>จากใบเสนอราคา <b className="text-navy-900">{link.quote.no}</b> · </>}
+                {link?.receiptId ? 'ออกใบเสร็จแล้ว' : link?.quote ? 'ยังไม่ได้ออกใบเสร็จ' : `ยังไม่ได้ออกใบเสร็จค่าบริการ ${money(job.price)} บาท`}
+              </span>
+              {link?.quote && <button onClick={() => onOpenReceipt?.(link.quote!.id)} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-navy-700 ring-1 ring-navy-100 hover:bg-white">เปิดใบเสนอราคา</button>}
+              {link?.receiptId
+                ? <button onClick={() => onOpenReceipt?.(link.receiptId!)} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-navy-700 ring-1 ring-navy-100 hover:bg-white">เปิดใบเสร็จ</button>
+                : onReceipt && <button onClick={() => onReceipt(job)} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700">ออกใบเสร็จ</button>}
             </div>
           )}
 
@@ -855,7 +870,7 @@ export function JobsSummary({ jd, customers, onGo, onNew }: { jd: JobsData; cust
             <li key={c.id} className="flex items-center gap-3 px-4 py-2 text-sm">
               <Sparkles size={14} className="text-sky-600" />
               <span className="min-w-0 flex-1 truncate">{c.name} <span className="text-xs text-slate-500">ครบรอบล้าง {thaiDate(d)}</span></span>
-              <button onClick={() => onNew({ customer_id: c.id, kind: 'clean' })} className="rounded-lg px-2 py-1 text-xs font-semibold text-sky-800 ring-1 ring-sky-200 hover:bg-sky-50">สร้างงานล้าง</button>
+              <button onClick={() => onNew({ customer_id: c.id, kind: 'clean' })} className="rounded-lg px-2 py-1 text-xs font-semibold text-sky-800 ring-1 ring-sky-200 hover:bg-sky-50">เสนอราคาล้าง</button>
             </li>
           ))}
         </ul>

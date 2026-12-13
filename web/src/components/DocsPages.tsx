@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Ban, Copy, FilePlus2, Loader2, Pencil, ReceiptText, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { Ban, CheckCircle2, Copy, FilePlus2, Loader2, Pencil, ReceiptText, RefreshCw, Search, Trash2 } from 'lucide-react'
 import type { SavedQuote } from '../db'
-import { STATUS, addDays, money, shownStatus, thaiDate, type ShownStatus } from '../quote'
+import { BILL_STATE, STATUS, addDays, billState, invoiceOf, money, shownStatus, thaiDate, type ShownStatus } from '../quote'
 
 export type Filter = 'all' | ShownStatus
 
@@ -67,7 +67,7 @@ function Empty({ loading, error, text, onRetry }: { loading: boolean; error: str
 
 /* ── Quotations ── */
 
-export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onEdit, onCopy, onReceipt, onCancel, onDelete, initialFilter = 'all', cartCount = 0, onOpenCart, ownerName }: {
+export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onEdit, onCopy, onReceipt, onConfirm, onCancel, onDelete, initialFilter = 'all', cartCount = 0, onOpenCart, ownerName }: {
   saved: SavedQuote[]
   ownerName?: OwnerName
   loading: boolean
@@ -81,6 +81,8 @@ export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onEdi
   cartCount?: number
   onOpenCart?: () => void
   onReceipt: (q: SavedQuote) => void
+  /** draft → confirmed: only a confirmed quotation can be billed */
+  onConfirm: (q: SavedQuote) => void
   onCancel: (q: SavedQuote) => void
   onDelete: (q: SavedQuote) => void
 }) {
@@ -92,7 +94,7 @@ export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onEdi
   )
   const count = (f: Filter) => (f === 'all' ? rows.length : rows.filter((r) => r.st === f).length)
   const shown = rows.filter((r) => (filter === 'all' || r.st === filter) && match(r.s, q, ownerName))
-  const tabs: Filter[] = ['all', 'draft', 'approved', 'cancelled', 'expired']
+  const tabs: Filter[] = ['all', 'draft', 'confirmed', 'approved', 'cancelled', 'expired']
 
   return (
     <div className="space-y-4">
@@ -151,17 +153,22 @@ export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onEdi
                   </td>
                   <td className="order-1 min-w-0 flex-1 truncate md:order-none md:max-w-[260px] md:px-4 md:py-3"><CustomerCell s={s} owner={ownerName} /></td>
                   <td className="order-3 whitespace-nowrap font-semibold tabular md:order-none md:px-4 md:py-3 md:text-right">{money(s.total)}</td>
-                  <td className="order-3 md:order-none md:px-4 md:py-3 md:whitespace-nowrap"><Badge s={st} /></td>
+                  <td className="order-3 md:order-none md:px-4 md:py-3 md:whitespace-nowrap"><Badge s={st} />{st === 'confirmed' && invoiceOf(saved, s.id) && <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">วางบิลแล้ว</span>}</td>
                   <td className="order-3 ml-auto md:order-none md:px-3 md:py-3">
                     <div className="flex items-center justify-end gap-0.5">
                       {st === 'draft' && (
+                        <button onClick={() => onConfirm(s)} className="mr-1 flex items-center gap-1 whitespace-nowrap rounded-lg bg-sky-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-800">
+                          <CheckCircle2 size={14} /> ยืนยัน
+                        </button>
+                      )}
+                      {st === 'confirmed' && (
                         <button onClick={() => onReceipt(s)} className="mr-1 flex items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
                           <ReceiptText size={14} /> ออกใบเสร็จ
                         </button>
                       )}
-                      <IconBtn title="แก้ไข" onClick={() => onEdit(s)}><Pencil size={15} /></IconBtn>
+                      {st !== 'confirmed' && st !== 'approved' && <IconBtn title="แก้ไข" onClick={() => onEdit(s)}><Pencil size={15} /></IconBtn>}
                       <IconBtn title="คัดลอกเป็นใบใหม่" onClick={() => onCopy(s)}><Copy size={15} /></IconBtn>
-                      {st === 'draft' && <IconBtn title="ยกเลิกใบนี้" onClick={() => onCancel(s)} tone="hover:text-rose-600 hover:bg-rose-50"><Ban size={15} /></IconBtn>}
+                      {(st === 'draft' || st === 'confirmed') && <IconBtn title="ยกเลิกใบนี้" onClick={() => onCancel(s)} tone="hover:text-rose-600 hover:bg-rose-50"><Ban size={15} /></IconBtn>}
                       {st !== 'approved' && <IconBtn title="ลบ" onClick={() => onDelete(s)} tone="hover:text-rose-600 hover:bg-rose-50"><Trash2 size={15} /></IconBtn>}
                     </div>
                   </td>
@@ -177,7 +184,15 @@ export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onEdi
 
 /* ── Receipts ── */
 
-export function ReceiptsPage({ saved, loading, error, reload, onNew, onOpen, onEdit, onCopy, onDelete, ownerName }: {
+const BILLS = {
+  receipt: { title: 'ใบเสร็จรับเงิน', sub: 'ใบเสร็จที่บันทึกไว้ทั้งหมด · ออกจากใบเสนอราคาที่ยืนยันแล้ว', add: 'สร้างใบเสร็จ', col: 'ชำระโดย', sum: 'ยอดรับ (บาท)', none: 'ยังไม่มีใบเสร็จ — ยืนยันใบเสนอราคา แล้วกด “ออกใบเสร็จ”', miss: 'ไม่พบใบเสร็จที่ค้นหา' },
+  invoice: { title: 'ใบวางบิล / ใบแจ้งหนี้', sub: 'ใบวางบิลที่บันทึกไว้ทั้งหมด · ออกจากใบเสนอราคาที่ยืนยันแล้ว', add: 'สร้างใบวางบิล', col: 'ครบกำหนด · สถานะ', sum: 'ยอดเรียกเก็บ (บาท)', none: 'ยังไม่มีใบวางบิล — ยืนยันใบเสนอราคา แล้วกด “ออกใบวางบิล”', miss: 'ไม่พบใบวางบิลที่ค้นหา' },
+} as const
+
+export const ReceiptsPage = (p: BillsProps) => <BillsPage kind="receipt" {...p} />
+export const InvoicesPage = (p: BillsProps) => <BillsPage kind="invoice" {...p} />
+
+type BillsProps = {
   saved: SavedQuote[]
   ownerName?: OwnerName
   loading: boolean
@@ -188,18 +203,21 @@ export function ReceiptsPage({ saved, loading, error, reload, onNew, onOpen, onE
   onEdit: (q: SavedQuote) => void
   onCopy: (q: SavedQuote) => void
   onDelete: (q: SavedQuote) => void
-}) {
+}
+
+function BillsPage({ kind, saved, loading, error, reload, onNew, onOpen, onEdit, onCopy, onDelete, ownerName }: BillsProps & { kind: 'receipt' | 'invoice' }) {
   const [q, setQ] = useState('')
-  const rows = useMemo(() => saved.filter((s) => s.doc.kind === 'receipt'), [saved])
+  const tx = BILLS[kind]
+  const rows = useMemo(() => saved.filter((s) => s.doc.kind === kind), [saved, kind])
   const shown = rows.filter((s) => match(s, q, ownerName))
   const sum = shown.reduce((a, s) => a + s.total, 0)
 
   return (
     <div className="space-y-4">
-      <PageHead title="ใบเสร็จรับเงิน" sub="ใบเสร็จที่บันทึกไว้ทั้งหมด · ออกใบเสร็จจากหน้าใบเสนอราคาได้เลย">
+      <PageHead title={tx.title} sub={tx.sub}>
         <button onClick={reload} title="โหลดใหม่" aria-label="โหลดใหม่" className="rounded-xl p-2.5 text-slate-500 ring-1 ring-slate-200 hover:bg-white"><RefreshCw size={16} /></button>
         <button onClick={onNew} className="flex items-center gap-2 rounded-xl bg-navy-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-900">
-          <FilePlus2 size={16} /> สร้างใบเสร็จ
+          <FilePlus2 size={16} /> {tx.add}
         </button>
       </PageHead>
 
@@ -211,7 +229,7 @@ export function ReceiptsPage({ saved, loading, error, reload, onNew, onOpen, onE
       <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
         {shown.length === 0 ? (
           <Empty loading={loading && !saved.length} error={error} onRetry={reload}
-            text={rows.length ? 'ไม่พบใบเสร็จที่ค้นหา' : 'ยังไม่มีใบเสร็จ — ไปที่หน้าใบเสนอราคา แล้วกด “ออกใบเสร็จ”'} />
+            text={rows.length ? tx.miss : tx.none} />
         ) : (
           <table className="w-full text-sm">
             <thead className="hidden border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-500 md:table-header-group">
@@ -220,8 +238,8 @@ export function ReceiptsPage({ saved, loading, error, reload, onNew, onOpen, onE
                 <th className="px-4 py-2.5">เลขที่</th>
                 <th className="px-4 py-2.5">ลูกค้า</th>
                 <th className="px-4 py-2.5">อ้างอิง</th>
-                <th className="px-4 py-2.5">ชำระโดย</th>
-                <th className="px-4 py-2.5 text-right">ยอดรับ (บาท)</th>
+                <th className="px-4 py-2.5">{tx.col}</th>
+                <th className="px-4 py-2.5 text-right">{tx.sum}</th>
                 <th className="px-4 py-2.5" />
               </tr>
             </thead>
@@ -234,7 +252,7 @@ export function ReceiptsPage({ saved, loading, error, reload, onNew, onOpen, onE
                   </td>
                   <td className="order-1 min-w-0 flex-1 truncate md:order-none md:max-w-[240px] md:px-4 md:py-3"><CustomerCell s={s} owner={ownerName} /></td>
                   <td className="order-3 text-xs text-slate-500 md:order-none md:px-4 md:py-3 md:text-sm">{s.doc.refNo || '—'}</td>
-                  <td className="order-3 text-xs text-slate-500 md:order-none md:px-4 md:py-3 md:text-sm">{s.doc.paidBy || '—'}</td>
+                  <td className="order-3 text-xs text-slate-500 md:order-none md:px-4 md:py-3 md:text-sm">{kind === 'receipt' ? s.doc.paidBy || '—' : (() => { const b = BILL_STATE[billState(saved, s.id, s.doc)]; return <>{thaiDate(addDays(s.doc.date, s.doc.validDays || 0))} <span className={`ml-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${b.cls}`}>{b.th}</span></> })()}</td>
                   <td className="order-3 whitespace-nowrap font-semibold tabular md:order-none md:px-4 md:py-3 md:text-right">{money(s.total)}</td>
                   <td className="order-3 ml-auto md:order-none md:px-3 md:py-3">
                     <div className="flex items-center justify-end gap-0.5">

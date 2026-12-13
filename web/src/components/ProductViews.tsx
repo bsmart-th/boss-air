@@ -1,6 +1,6 @@
 import { ArrowRight, Check, Plus } from 'lucide-react'
 import type { Item, Row, Series } from '../types'
-import { baht, kbtu, num } from '../lib'
+import { baht, btuText, kbtu } from '../lib'
 import { SeriesBadges } from './ui'
 
 type Add = (s: Series, r: Row, key: string) => void
@@ -11,7 +11,7 @@ const byBtu = (a: Item, b: Item) => (a.btu ?? 0) - (b.btu ?? 0) || (a.price ?? 0
 function RowLabel({ it, big }: { it: Item; big?: boolean }) {
   return it.btu ? (
     <span className="min-w-0">
-      <span className={`font-bold text-navy-900 tabular ${big ? 'text-base' : 'text-sm'}`}>{num(it.btu)}</span>
+      <span className={`font-bold text-navy-900 tabular ${big ? 'text-base' : 'text-sm'}`}>{btuText(it)}</span>
       <span className="ml-1 text-[11px] font-medium text-slate-400">BTU</span>
       <span className="block truncate text-[11px] text-slate-500">{it.model}{it.voltage && it.voltage !== '220V' ? ` · ${it.voltage}` : ''}</span>
     </span>

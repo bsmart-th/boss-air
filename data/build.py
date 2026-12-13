@@ -147,6 +147,8 @@ def main():
             "btuMin": min(btus) if btus else None,
             "btuMax": max(btus) if btus else None,
         })
+    import solar_kit  # panel kits come from a separate price sheet
+    series.append(solar_kit.series())
     extras = {}
     for p, key in [(1, "coverLetter"), (2, "toc"), (99, "accessories"), (100, "terms")]:
         f = RAW / f"p{p:03d}.json"

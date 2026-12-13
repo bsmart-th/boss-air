@@ -53,8 +53,8 @@ export function Dashboard({ saved, loading, cartCount, onOpenCart, onNewQuote, o
     const receipts = inRange.filter((q) => q.doc.kind === 'receipt')
     const by = (st: ShownStatus) => quotes.filter((x) => x.st === st)
     const sum = (xs: { total: number }[]) => xs.reduce((a, x) => a + x.total, 0)
-    const status = (['draft', 'approved', 'cancelled', 'expired'] as ShownStatus[]).map((st) => ({ st, n: by(st).length, total: sum(by(st).map((x) => x.q)) }))
-    const decided = quotes.filter((x) => x.st !== 'draft').length
+    const status = (['draft', 'confirmed', 'approved', 'cancelled', 'expired'] as ShownStatus[]).map((st) => ({ st, n: by(st).length, total: sum(by(st).map((x) => x.q)) }))
+    const decided = quotes.filter((x) => x.st !== 'draft' && x.st !== 'confirmed').length
     const today = iso(new Date())
     const soon = saved
       .filter((q) => q.doc.kind === 'quotation' && shownStatus(q.doc) === 'draft')
