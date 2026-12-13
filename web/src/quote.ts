@@ -37,12 +37,13 @@ const todayIso = () => {
 }
 
 /**
- * QT-256912-0001 — BE year + month of the document date, running number among `existing`.
+ * QT-202612-0001 — year (Christian era) + month of the document date, running number among `existing`;
+ * a new month or year starts again at 0001 by itself.
  * Only a preview: the database issues the real number when the document is first saved.
  */
 export function nextQuoteNo(existing: string[], kind: DocKind = 'quotation', date = todayIso()) {
   const d = new Date(`${date}T00:00:00`)
-  const prefix = `${DOC_KINDS[kind].prefix}-${d.getFullYear() + 543}${String(d.getMonth() + 1).padStart(2, '0')}-`
+  const prefix = `${DOC_KINDS[kind].prefix}-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}-`
   const max = existing
     .filter((n) => n.startsWith(prefix))
     .map((n) => Number(n.slice(prefix.length)))
@@ -425,14 +426,27 @@ export function invoiceFrom(q: QuoteDoc, no: string, sourceId: string): QuoteDoc
   }
 }
 
-/** The receipt that settles a quotation or billing note (issued from it, or from the same quotation). */
-export function receiptOf<T extends { id: string; doc: QuoteDoc }>(all: T[], id: string, d: QuoteDoc): T | undefined {
-  const src = d.kind === 'invoice' ? d.sourceId : id
-  return all.find((x) => x.doc.kind === 'receipt' && ((!!src && x.doc.sourceId === src) || (d.kind === 'invoice' && !!d.no && x.doc.refNo === d.no)))
+/** The receipt issued for a billing note (it refers to the note's number). */
+export const receiptOf = <T extends { id: string; doc: QuoteDoc }>(all: T[], d: QuoteDoc) =>
+  d.no ? all.find((x) => x.doc.kind === 'receipt' && x.doc.refNo === d.no) : undefined
+/** Billing notes / receipts issued from a quotation — it may be billed in several parts. */
+export const issuedFrom = <T extends { id: string; doc: QuoteDoc }>(all: T[], quoteId: string, kind: 'invoice' | 'receipt') =>
+  all.filter((x) => x.doc.kind === kind && x.doc.sourceId === quoteId)
+/** Is a quotation fully paid by these receipt totals? (a satang of rounding is forgiven) */
+export const settled = (quoteTotal: number, paid: number) => paid >= quoteTotal - 0.01
+
+/** One part of a quotation (a deposit, an instalment, the balance) as a billing note or receipt: a single line for the amount. */
+export function partFrom(q: QuoteDoc, kind: 'invoice' | 'receipt', sourceId: string, amount: number, part: number, balance: boolean): QuoteDoc {
+  return {
+    ...newDoc('', '', kind),
+    customer: q.customer, seller: q.seller, signed: q.signed, refNo: q.no, sourceId, customerId: q.customerId,
+    lines: [{
+      key: uid(), btu: null, qty: 1, unit: 'งวด', price: amount, discount: 0, discountType: 'percent',
+      title: `ค่าสินค้าและบริการ งวดที่ ${part}${balance ? ' (ส่วนที่เหลือ)' : ''}`,
+      desc: `ตามใบเสนอราคาเลขที่ ${q.no}`,
+    }],
+  }
 }
-/** The billing note issued from a quotation. */
-export const invoiceOf = <T extends { id: string; doc: QuoteDoc }>(all: T[], quoteId: string) =>
-  all.find((x) => x.doc.kind === 'invoice' && x.doc.sourceId === quoteId)
 
 export type BillState = 'paid' | 'overdue' | 'open'
 export const BILL_STATE: Record<BillState, { th: string; cls: string }> = {
@@ -441,8 +455,8 @@ export const BILL_STATE: Record<BillState, { th: string; cls: string }> = {
   open: { th: 'รอเก็บเงิน', cls: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' },
 }
 /** A billing note is paid once it has a receipt; past its due date it is overdue. */
-export function billState<T extends { id: string; doc: QuoteDoc }>(all: T[], id: string, d: QuoteDoc, today = todayIso()): BillState {
-  if (receiptOf(all, id, d)) return 'paid'
+export function billState<T extends { id: string; doc: QuoteDoc }>(all: T[], d: QuoteDoc, today = todayIso()): BillState {
+  if (receiptOf(all, d)) return 'paid'
   return addDays(d.date, d.validDays || 0) < today ? 'overdue' : 'open'
 }
 

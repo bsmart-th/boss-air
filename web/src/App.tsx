@@ -7,10 +7,11 @@ import { Chip, Segmented, StarLogo } from './components/ui'
 import { SeriesDrawer } from './components/SeriesDrawer'
 import { DocView, QuotePanel, svcLine, useCompany } from './components/QuotePanel'
 import { AccountDialog } from './components/Account'
+import { SplitDialog } from './components/SplitDialog'
 import { Dashboard } from './components/Dashboard'
 import { DealerPricesPage, useDealerPrices } from './components/DealerPrices'
 import { AdminPanel, usePendingCount } from './components/AdminPanel'
-import { copyOf, defaultPricing, BILL_STATE, billState, invoiceFrom, invoiceOf, lineNet, newDoc, receiptOf, normalizeDoc, pricingFor, rebaseOldLines, receiptFrom, sellPrice, shownStatus, totals, uid, type Pricing } from './quote'
+import { copyOf, defaultPricing, BILL_STATE, billState, invoiceFrom, issuedFrom, lineNet, money, newDoc, partFrom, receiptOf, settled, normalizeDoc, pricingFor, rebaseOldLines, receiptFrom, sellPrice, shownStatus, totals, uid, type Pricing } from './quote'
 import { deleteQuote, listMembers, listQuotes, setQuoteStatus, type SavedQuote } from './db'
 import { CustomersPage, customerOf, useCustomers } from './components/Customers'
 import { JobEditor, JobsPage, JobsSummary, MyJobsPage, PartnersPage, useJobsData } from './components/Jobs'
@@ -148,9 +149,10 @@ export default function App() {
         await deleteQuote(q.id)
         // the jobs opened by a deleted quotation go with it
         if (q.doc.kind === 'quotation') { await cancelJobs(openJobsOf(q.id), 'ลบใบเสนอราคา'); jd.reload() }
-        // the quotation of a deleted receipt goes back to confirmed (unless another receipt still refers to it)
+        // the quotation of a deleted receipt is approved only while its other receipts still cover it
         const src = q.doc.sourceId
-        if (q.doc.kind === 'receipt' && src && !saved.some((x) => x.id !== q.id && x.doc.sourceId === src)) await setQuoteStatus(src, 'confirmed')
+        const sq = src ? saved.find((x) => x.id === src) : undefined
+        if (q.doc.kind === 'receipt' && sq) await setQuoteStatus(sq.id, settled(sq.total, issuedFrom(saved, sq.id, 'receipt').filter((x) => x.id !== q.id).reduce((a, x) => a + x.total, 0)) ? 'approved' : 'confirmed')
       } catch (e) { window.alert((e as Error).message) }
       reload()
     },
@@ -159,19 +161,49 @@ export default function App() {
   const me = session?.user.id ?? ''
   /** the receipt belongs to whoever made the quotation (an admin may issue it for a sale) */
   const issueReceipt = (id: string, d: QuoteDoc) => {
-    // one receipt per quotation / billing note: open the one that exists
-    const done = receiptOf(saved, id, d)
+    if (d.kind !== 'invoice') return setSplit({ id, d, kind: 'receipt' })
+    // a billing note has one receipt, for its amount (it counts towards the quotation behind it)
+    const done = receiptOf(saved, d)
     if (done) return push(viewOf(done.id, normalizeDoc(done.doc)))
     const owner = saved.find((x) => x.id === id)?.user_id
-    // a billing note is paid for its quotation (which the receipt then approves)
-    if (d.kind === 'invoice') return push({ t: 'doc', id: null, doc: receiptFrom(d, '', d.sourceId), editing: true, owner: owner && owner !== me ? owner : undefined })
-    push({ t: 'doc', id: null, doc: receiptFrom(d, '', id), editing: true, owner: owner && owner !== me ? owner : undefined })
+    push({ t: 'doc', id: null, doc: receiptFrom(d, '', d.sourceId), editing: true, owner: owner && owner !== me ? owner : undefined })
+  }
+  // a quotation may be billed and paid in parts: ask how much goes on this document
+  const [split, setSplit] = useState<{ id: string; d: QuoteDoc; kind: 'invoice' | 'receipt' } | null>(null)
+  const totalOfQuote = (id: string, d: QuoteDoc) => saved.find((x) => x.id === id)?.total ?? totals(d).grand
+  const issuePart = (amount: number, whole: boolean) => {
+    if (!split) return
+    const { id, d, kind } = split
+    const n = issuedFrom(saved, id, kind).length
+    const owner = saved.find((x) => x.id === id)?.user_id
+    const left = totalOfQuote(id, d) - issuedFrom(saved, id, kind).reduce((a, x) => a + x.total, 0)
+    const next = whole ? (kind === 'receipt' ? receiptFrom(d, '', id) : invoiceFrom(d, '', id)) : partFrom(d, kind, id, amount, n + 1, n > 0 && amount >= left - 0.01)
+    setSplit(null)
+    push({ t: 'doc', id: null, doc: next, editing: true, owner: owner && owner !== me ? owner : undefined })
   }
   /** From the customer page: put this customer on the unsaved quotation (keeping its lines). */
   const quoteFor = (c: Parameters<typeof customerOf>[0]) => {
     if (doc.customer.name && doc.customerId !== c.id && doc.lines.length && !window.confirm(`ใบที่ยังไม่ได้สร้างมีลูกค้า “${doc.customer.name}” อยู่ — เปลี่ยนเป็น “${c.name}”?`)) return
     setDoc((d) => ({ ...(d.kind === 'quotation' ? d : newDoc('', '', 'quotation')), customer: customerOf(c), customerId: c.id }))
     openDraft()
+  }
+  /** A confirmed quotation billed or paid in part: how far it has got. */
+  const partTag = (id: string) => {
+    const sum = (k: 'invoice' | 'receipt') => issuedFrom(saved, id, k).reduce((a, x) => a + x.total, 0)
+    const paid = sum('receipt'), billed = sum('invoice')
+    return paid || billed ? { th: paid ? `รับแล้ว ${money(paid)}` : `วางบิลแล้ว ${money(billed)}`, cls: 'bg-slate-100 text-slate-600' } : undefined
+  }
+  /** For the receipt being edited: what its quotation still owes without it, and (first receipt only) the lines to register as the customer's units. */
+  const sourceOf = (x: Screen) => {
+    if (x.t !== 'doc' || x.doc.kind === 'quotation' || !x.doc.sourceId) return {}
+    const kind = x.doc.kind
+    const q = saved.find((s) => s.id === x.doc.sourceId)
+    if (!q || q.doc.kind !== 'quotation') return {}
+    const others = issuedFrom(saved, q.id, kind).filter((r) => r.id !== x.id)
+    return {
+      sourceLeft: Math.round((q.total - others.reduce((a, r) => a + r.total, 0)) * 100) / 100,
+      unitLines: kind === 'receipt' && !x.id && !others.length && !x.doc.lines.some((l) => l.ref) ? normalizeDoc(q.doc).lines : undefined,
+    }
   }
   const issuerName = (owner?: string) => (!owner || owner === me ? member?.full_name : names[owner]) || undefined
   const issuerOf = (id: string | null) => (id ? saved.find((x) => x.id === id)?.user_id : undefined)
@@ -247,6 +279,7 @@ export default function App() {
   const setConfirmed = async (id: string, on: boolean) => {
     const q = saved.find((x) => x.id === id)
     const open = openJobsOf(id)
+    if (!on && (issuedFrom(saved, id, 'invoice').length || issuedFrom(saved, id, 'receipt').length)) { window.alert('ใบนี้ออกใบวางบิลหรือใบเสร็จไปแล้ว — ลบใบเหล่านั้นก่อนจึงจะกลับเป็นร่างได้'); return false }
     if (!on && open.length && !window.confirm(`กลับเป็นร่าง? งานบริการ ${open.length} งานที่สร้างจากใบนี้จะถูกยกเลิกด้วย`)) return false
     try {
       await setQuoteStatus(id, on ? 'confirmed' : 'draft')
@@ -284,12 +317,7 @@ export default function App() {
       }, null)
     }
   }
-  const issueInvoice = (id: string, d: QuoteDoc) => {
-    const done = invoiceOf(saved, id)
-    if (done) return push(viewOf(done.id, normalizeDoc(done.doc)))
-    const owner = saved.find((x) => x.id === id)?.user_id
-    push({ t: 'doc', id: null, doc: invoiceFrom(d, '', id), editing: true, owner: owner && owner !== me ? owner : undefined })
-  }
+  const issueInvoice = (id: string, d: QuoteDoc) => setSplit({ id, d, kind: 'invoice' })
   const cancelQuote = async (id: string, no: string) => {
     const open = openJobsOf(id)
     if (!window.confirm(`ยกเลิกใบเสนอราคา ${no}?${open.length ? ` งานบริการ ${open.length} งานที่สร้างจากใบนี้จะถูกยกเลิกด้วย` : ''}`)) return false
@@ -314,9 +342,9 @@ export default function App() {
       setStack((s) => [...s.slice(0, -2), viewOf(id, d)])
       return history.back()
     }
-    // a new receipt approves its quotation: refresh that view if it is underneath
+    // a receipt may complete its quotation: refresh that view if it is underneath
     setStack((s) => [
-      ...s.slice(0, -1).map((x) => (x.t === 'doc' && x.id && x.id === d.sourceId && d.kind === 'receipt' ? { ...x, doc: { ...x.doc, status: 'approved' as const } } : x)),
+      ...s.slice(0, -1).map((x) => (x.t === 'doc' && x.id && x.id === d.sourceId && d.kind === 'receipt' ? { ...x, doc: { ...x.doc, status: settled(totalOfQuote(x.id, x.doc), issuedFrom(saved, x.id, 'receipt').filter((r) => r.id !== id).reduce((a, r) => a + r.total, 0) + totals(d).grand) ? 'approved' as const : 'confirmed' as const } } : x)),
       viewOf(id, d),
     ])
   }
@@ -649,7 +677,7 @@ export default function App() {
       {top?.t === 'doc' && top.editing && (
         <QuotePanel open onClose={back} doc={top.doc} setDoc={(fn) => setStack((s) => s.map((x, i) => (i === s.length - 1 && x.t === 'doc' ? { ...x, doc: fn(x.doc) } : x)))}
           savedId={top.id} existingNos={existingNos} co={co} dealerPrices={dp.prices} showCost
-          customers={cs.list} onCustomersChanged={cs.reload} onUnitsChanged={jd.reload} ownerId={top.owner} issuerId={top.owner ?? issuerOf(top.id)} issuerName={issuerName(top.owner ?? issuerOf(top.id))} onSaved={(id, d) => afterSave(top, id, d)} />
+          customers={cs.list} onCustomersChanged={cs.reload} onUnitsChanged={jd.reload} ownerId={top.owner} {...sourceOf(top)} issuerId={top.owner ?? issuerOf(top.id)} issuerName={issuerName(top.owner ?? issuerOf(top.id))} onSaved={(id, d) => afterSave(top, id, d)} />
       )}
       {top?.t === 'doc' && !top.editing && top.id && (() => {
         const { id, doc: d } = top
@@ -658,15 +686,18 @@ export default function App() {
         return (
           <DocView doc={d} co={co} issuerId={issuerOf(id)} issuerName={issuerName(issuerOf(id))} onClose={back} onJob={d.kind === 'receipt' ? () => installJob(id, d) : undefined}
             onEdit={lockedQuote(d) ? undefined : () => push({ t: 'doc', id, doc: d, editing: true })}
-            onReceipt={billable || (d.kind === 'invoice' && !receiptOf(saved, id, d)) ? () => issueReceipt(id, d) : undefined}
-            onInvoice={billable || (st === 'approved' && invoiceOf(saved, id)) ? () => issueInvoice(id, d) : undefined}
-            hasInvoice={!!invoiceOf(saved, id)}
-            tag={d.kind === 'invoice' ? BILL_STATE[billState(saved, id, d)] : st === 'confirmed' && invoiceOf(saved, id) ? { th: 'วางบิลแล้ว', cls: 'bg-slate-100 text-slate-600' } : undefined}
+            onReceipt={billable || d.kind === 'invoice' ? () => issueReceipt(id, d) : undefined}
+            onInvoice={billable ? () => issueInvoice(id, d) : undefined}
+            tag={d.kind === 'invoice' ? BILL_STATE[billState(saved, d)] : billable ? partTag(id) : undefined}
             onConfirm={st === 'draft' ? async () => { if (await setConfirmed(id, true)) replaceTop(viewOf(id, { ...d, status: 'confirmed' })) } : undefined}
             onUnconfirm={billable ? async () => { if (await setConfirmed(id, false)) replaceTop(viewOf(id, { ...d, status: 'draft' })) } : undefined}
             onCancel={st === 'draft' || billable ? async () => { if (await cancelQuote(id, d.no)) replaceTop(viewOf(id, { ...d, status: 'cancelled' })) } : undefined} />
         )
       })()}
+      {split && (
+        <SplitDialog kind={split.kind} quoteNo={split.d.no} total={totalOfQuote(split.id, split.d)} issued={issuedFrom(saved, split.id, split.kind)}
+          onOpen={(x) => { setSplit(null); push(viewOf(x.id, normalizeDoc(x.doc))) }} onIssue={issuePart} onClose={() => setSplit(null)} />
+      )}
       {accountOpen && <AccountDialog co={co} onClose={() => setAccountOpen(false)} />}
       {jobEdit && (
         <JobEditor key={jobEdit.job?.id ?? 'new'} job={jobEdit.job} preset={jobEdit.preset} jd={jd} customers={cs.list} onCustomersChanged={cs.reload}
