@@ -6235,6 +6235,485 @@
    "priceMax": 80150,
    "btuMin": 12714,
    "btuMax": 58915
+  },
+  {
+   "id": "solarkit",
+   "kit": true,
+   "category": "solar",
+   "pricePage": 0,
+   "priceListPage": null,
+   "specPages": [],
+   "image": "pages/p088.jpg",
+   "name": "ชุดแผงโซลาร์เซลล์ + อุปกรณ์ติดตั้ง",
+   "descTh": "แผง PV Module 650 W พร้อมชุดอุปกรณ์โครงสร้างรองรับแผง สำหรับแอร์ SOLAR HYBRID",
+   "models": [],
+   "features": [
+    "PV Module 650 W",
+    "ชุดโครงสร้างรองรับแผง",
+    "PV Cable + DC Combiner Box",
+    "เลือกชุดตามขนาดบีทียูของแอร์"
+   ],
+   "titleTh": "ชุดแผงโซลาร์เซลล์และอุปกรณ์สำหรับเครื่องปรับอากาศ SOLAR HYBRID",
+   "energyLabel": null,
+   "refrigerant": null,
+   "inverter": false,
+   "warranty": [],
+   "notes": [],
+   "tables": [
+    {
+     "heading": "ชุดแผงโซลาร์ตามขนาดแอร์",
+     "columns": [
+      "BTU",
+      "MODEL",
+      "PRICE"
+     ],
+     "rows": [
+      {
+       "btu": 12000,
+       "btuMax": null,
+       "cfm": null,
+       "seer": null,
+       "model": "แผง 650W × 2 แผง + อุปกรณ์ติดตั้ง",
+       "condensing": null,
+       "fancoil": null,
+       "voltage": null,
+       "compressor": null,
+       "price": 15360,
+       "extra": null,
+       "panels": 2,
+       "panelWatt": 650,
+       "panelPrice": 8560,
+       "equipPrice": 6800,
+       "parts": [
+        {
+         "name": "PV Cable Set #4 ตร.มม.",
+         "unit": "เมตร",
+         "qty": 50
+        },
+        {
+         "name": "DC Combiner Box (กล่องพลาสติก)",
+         "unit": "ชุด",
+         "qty": 1
+        },
+        {
+         "name": "L-feet",
+         "unit": "ชิ้น",
+         "qty": 6
+        },
+        {
+         "name": "Mid Clamp",
+         "unit": "ชิ้น",
+         "qty": 2
+        },
+        {
+         "name": "End Clamp",
+         "unit": "ชิ้น",
+         "qty": 4
+        },
+        {
+         "name": "Rail (ราง)",
+         "unit": "เส้น",
+         "qty": 2
+        },
+        {
+         "name": "Grounding Clip",
+         "unit": "ชิ้น",
+         "qty": 2
+        },
+        {
+         "name": "หัว MC4",
+         "unit": "คู่",
+         "qty": 2
+        }
+       ]
+      },
+      {
+       "btu": 18000,
+       "btuMax": null,
+       "cfm": null,
+       "seer": null,
+       "model": "แผง 650W × 3 แผง + อุปกรณ์ติดตั้ง",
+       "condensing": null,
+       "fancoil": null,
+       "voltage": null,
+       "compressor": null,
+       "price": 20340,
+       "extra": null,
+       "panels": 3,
+       "panelWatt": 650,
+       "panelPrice": 12840,
+       "equipPrice": 7500,
+       "parts": [
+        {
+         "name": "PV Cable Set #4 ตร.มม.",
+         "unit": "เมตร",
+         "qty": 50
+        },
+        {
+         "name": "DC Combiner Box (กล่องพลาสติก)",
+         "unit": "ชุด",
+         "qty": 1
+        },
+        {
+         "name": "L-feet",
+         "unit": "ชิ้น",
+         "qty": 8
+        },
+        {
+         "name": "Mid Clamp",
+         "unit": "ชิ้น",
+         "qty": 4
+        },
+        {
+         "name": "End Clamp",
+         "unit": "ชิ้น",
+         "qty": 4
+        },
+        {
+         "name": "Rail (ราง)",
+         "unit": "เส้น",
+         "qty": 2
+        },
+        {
+         "name": "Grounding Clip",
+         "unit": "ชิ้น",
+         "qty": 2
+        },
+        {
+         "name": "หัว MC4",
+         "unit": "คู่",
+         "qty": 2
+        }
+       ]
+      },
+      {
+       "btu": 25000,
+       "btuMax": 30000,
+       "cfm": null,
+       "seer": null,
+       "model": "แผง 650W × 4 แผง + อุปกรณ์ติดตั้ง",
+       "condensing": null,
+       "fancoil": null,
+       "voltage": null,
+       "compressor": null,
+       "price": 25120,
+       "extra": null,
+       "panels": 4,
+       "panelWatt": 650,
+       "panelPrice": 17120,
+       "equipPrice": 8000,
+       "parts": [
+        {
+         "name": "PV Cable Set #4 ตร.มม.",
+         "unit": "เมตร",
+         "qty": 50
+        },
+        {
+         "name": "DC Combiner Box (กล่องพลาสติก)",
+         "unit": "ชุด",
+         "qty": 1
+        },
+        {
+         "name": "L-feet",
+         "unit": "ชิ้น",
+         "qty": 10
+        },
+        {
+         "name": "Mid Clamp",
+         "unit": "ชิ้น",
+         "qty": 6
+        },
+        {
+         "name": "End Clamp",
+         "unit": "ชิ้น",
+         "qty": 4
+        },
+        {
+         "name": "Rail (ราง)",
+         "unit": "เส้น",
+         "qty": 4
+        },
+        {
+         "name": "Rail connector (ตัวต่อราง)",
+         "unit": "ชิ้น",
+         "qty": 2
+        },
+        {
+         "name": "Grounding Clip",
+         "unit": "ชิ้น",
+         "qty": 4
+        },
+        {
+         "name": "หัว MC4",
+         "unit": "คู่",
+         "qty": 2
+        }
+       ]
+      },
+      {
+       "btu": 34000,
+       "btuMax": null,
+       "cfm": null,
+       "seer": null,
+       "model": "แผง 650W × 5 แผง + อุปกรณ์ติดตั้ง",
+       "condensing": null,
+       "fancoil": null,
+       "voltage": null,
+       "compressor": null,
+       "price": 30400,
+       "extra": null,
+       "panels": 5,
+       "panelWatt": 650,
+       "panelPrice": 21400,
+       "equipPrice": 9000,
+       "parts": [
+        {
+         "name": "PV Cable Set #4 ตร.มม.",
+         "unit": "เมตร",
+         "qty": 50
+        },
+        {
+         "name": "DC Combiner Box (กล่องพลาสติก)",
+         "unit": "ชุด",
+         "qty": 1
+        },
+        {
+         "name": "L-feet",
+         "unit": "ชิ้น",
+         "qty": 12
+        },
+        {
+         "name": "Mid Clamp",
+         "unit": "ชิ้น",
+         "qty": 8
+        },
+        {
+         "name": "End Clamp",
+         "unit": "ชิ้น",
+         "qty": 4
+        },
+        {
+         "name": "Rail (ราง)",
+         "unit": "เส้น",
+         "qty": 4
+        },
+        {
+         "name": "Rail connector (ตัวต่อราง)",
+         "unit": "ชิ้น",
+         "qty": 2
+        },
+        {
+         "name": "Grounding Clip",
+         "unit": "ชิ้น",
+         "qty": 4
+        },
+        {
+         "name": "หัว MC4",
+         "unit": "คู่",
+         "qty": 2
+        }
+       ]
+      },
+      {
+       "btu": 36000,
+       "btuMax": null,
+       "cfm": null,
+       "seer": null,
+       "model": "แผง 650W × 6 แผง + อุปกรณ์ติดตั้ง",
+       "condensing": null,
+       "fancoil": null,
+       "voltage": null,
+       "compressor": null,
+       "price": 35080,
+       "extra": null,
+       "panels": 6,
+       "panelWatt": 650,
+       "panelPrice": 25680,
+       "equipPrice": 9400,
+       "parts": [
+        {
+         "name": "PV Cable Set #4 ตร.มม.",
+         "unit": "เมตร",
+         "qty": 50
+        },
+        {
+         "name": "DC Combiner Box (กล่องพลาสติก)",
+         "unit": "ชุด",
+         "qty": 1
+        },
+        {
+         "name": "L-feet",
+         "unit": "ชิ้น",
+         "qty": 14
+        },
+        {
+         "name": "Mid Clamp",
+         "unit": "ชิ้น",
+         "qty": 10
+        },
+        {
+         "name": "End Clamp",
+         "unit": "ชิ้น",
+         "qty": 4
+        },
+        {
+         "name": "Rail (ราง)",
+         "unit": "เส้น",
+         "qty": 4
+        },
+        {
+         "name": "Rail connector (ตัวต่อราง)",
+         "unit": "ชิ้น",
+         "qty": 2
+        },
+        {
+         "name": "Grounding Clip",
+         "unit": "ชิ้น",
+         "qty": 4
+        },
+        {
+         "name": "หัว MC4",
+         "unit": "คู่",
+         "qty": 2
+        }
+       ]
+      },
+      {
+       "btu": 40000,
+       "btuMax": 45000,
+       "cfm": null,
+       "seer": null,
+       "model": "แผง 650W × 7 แผง + อุปกรณ์ติดตั้ง",
+       "condensing": null,
+       "fancoil": null,
+       "voltage": null,
+       "compressor": null,
+       "price": 40660,
+       "extra": null,
+       "panels": 7,
+       "panelWatt": 650,
+       "panelPrice": 29960,
+       "equipPrice": 10700,
+       "parts": [
+        {
+         "name": "PV Cable Set #4 ตร.มม.",
+         "unit": "เมตร",
+         "qty": 50
+        },
+        {
+         "name": "DC Combiner Box (กล่องพลาสติก)",
+         "unit": "ชุด",
+         "qty": 1
+        },
+        {
+         "name": "L-feet",
+         "unit": "ชิ้น",
+         "qty": 18
+        },
+        {
+         "name": "Mid Clamp",
+         "unit": "ชิ้น",
+         "qty": 12
+        },
+        {
+         "name": "End Clamp",
+         "unit": "ชิ้น",
+         "qty": 4
+        },
+        {
+         "name": "Rail (ราง)",
+         "unit": "เส้น",
+         "qty": 6
+        },
+        {
+         "name": "Rail connector (ตัวต่อราง)",
+         "unit": "ชิ้น",
+         "qty": 4
+        },
+        {
+         "name": "Grounding Clip",
+         "unit": "ชิ้น",
+         "qty": 8
+        },
+        {
+         "name": "หัว MC4",
+         "unit": "คู่",
+         "qty": 2
+        }
+       ]
+      },
+      {
+       "btu": 48000,
+       "btuMax": 60000,
+       "cfm": null,
+       "seer": null,
+       "model": "แผง 650W × 9 แผง + อุปกรณ์ติดตั้ง",
+       "condensing": null,
+       "fancoil": null,
+       "voltage": null,
+       "compressor": null,
+       "price": 50620,
+       "extra": null,
+       "panels": 9,
+       "panelWatt": 650,
+       "panelPrice": 38520,
+       "equipPrice": 12100,
+       "parts": [
+        {
+         "name": "PV Cable Set #4 ตร.มม.",
+         "unit": "เมตร",
+         "qty": 50
+        },
+        {
+         "name": "DC Combiner Box (กล่องพลาสติก)",
+         "unit": "ชุด",
+         "qty": 1
+        },
+        {
+         "name": "L-feet",
+         "unit": "ชิ้น",
+         "qty": 22
+        },
+        {
+         "name": "Mid Clamp",
+         "unit": "ชิ้น",
+         "qty": 16
+        },
+        {
+         "name": "End Clamp",
+         "unit": "ชิ้น",
+         "qty": 4
+        },
+        {
+         "name": "Rail (ราง)",
+         "unit": "เส้น",
+         "qty": 6
+        },
+        {
+         "name": "Rail connector (ตัวต่อราง)",
+         "unit": "ชิ้น",
+         "qty": 4
+        },
+        {
+         "name": "Grounding Clip",
+         "unit": "ชิ้น",
+         "qty": 8
+        },
+        {
+         "name": "หัว MC4",
+         "unit": "คู่",
+         "qty": 2
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "rowCount": 7,
+   "priceMin": 15360,
+   "priceMax": 50620,
+   "btuMin": 12000,
+   "btuMax": 60000
   }
  ],
  "coverLetter": {

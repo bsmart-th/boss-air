@@ -76,6 +76,31 @@ export async function saveCompany(userId: string, company: Company) {
   if (error) throw error
 }
 
+/** A sale's own signature (kept in their own profile; the company details come from the admin). */
+export async function loadOwnSignature(userId: string): Promise<string> {
+  const { data, error } = await db().from('profiles').select('company').eq('id', userId).maybeSingle()
+  if (error) throw error
+  return ((data?.company ?? {}) as Partial<Company>).signature ?? ''
+}
+
+export async function saveOwnSignature(userId: string, signature: string) {
+  const { error } = await db().from('profiles').upsert({ id: userId, company: { signature }, updated_at: new Date().toISOString() })
+  if (error) throw error
+}
+
+/** The signed-in member's own name (printed under their signature). */
+export async function setMyName(name: string) {
+  const { error } = await db().rpc('set_my_name', { name })
+  if (error) throw error.code === 'PGRST202' ? new Error('ยังไม่ได้รัน SQL ไฟล์ 20261214000100_signatures.sql ใน Supabase') : error
+}
+
+/** Signature of the member who issued a document (admins only; '' when there is none or the SQL is not run yet). */
+export async function loadMemberSignature(userId: string): Promise<string> {
+  const { data, error } = await db().rpc('member_signature', { uid: userId })
+  if (error) return ''
+  return (data as string | null) ?? ''
+}
+
 /* ── Quotations ─────────────────────────────────────────────────────── */
 
 export interface SavedQuote {
@@ -178,6 +203,16 @@ export async function loadDealerPrices(userId: string): Promise<Record<string, n
     throw error
   }
   return (data?.dealer_prices ?? {}) as Record<string, number>
+}
+
+/** The company's cost prices as recorded by the admin — what a sale sees (read only). */
+export async function loadCompanyDealerPrices(): Promise<Record<string, number>> {
+  const { data, error } = await db().rpc('company_dealer_prices')
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') throw new Error('ยังไม่ได้รัน SQL ไฟล์ 20261214000000_dealer_prices_read.sql ใน Supabase')
+    throw error
+  }
+  return (data ?? {}) as Record<string, number>
 }
 
 export async function saveDealerPrices(userId: string, prices: Record<string, number>) {

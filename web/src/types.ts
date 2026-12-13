@@ -11,7 +11,20 @@ export interface Row {
   extra: string | null
   fancoilPrice?: number | null
   condensingPrice?: number | null
+  /** solar panel kits: the kit fits air-cons from `btu` up to `btuMax` */
+  btuMax?: number | null
+  panels?: number
+  panelWatt?: number
+  panelPrice?: number
+  equipPrice?: number
+  parts?: KitPart[]
   [k: string]: unknown
+}
+
+export interface KitPart {
+  name: string
+  unit: string
+  qty: number
 }
 
 export interface PriceTable {
@@ -23,6 +36,8 @@ export interface PriceTable {
 
 export interface Series {
   id: string
+  /** a set of parts (solar panel kit), not an air-conditioner */
+  kit?: boolean
   category: string
   pricePage: number
   priceListPage: number | null
@@ -92,6 +107,8 @@ export interface QuoteLine {
   discountType?: 'percent' | 'baht'
   /** catalog price — the selling price before VAT when profit is 0% */
   list?: number
+  /** a service line (install / clean / repair…): becomes a service job; kind is a JobKind */
+  svc?: { kind: string; category: string; btu: number | null }
 }
 
 export interface Customer {
@@ -157,7 +174,8 @@ export interface CustomerRec extends Customer {
   updatedAt: string
 }
 
-export type DocStatus = 'draft' | 'approved' | 'cancelled'
+/** quotation: draft → confirmed (the customer agreed; billing is allowed) → approved (a receipt was issued) */
+export type DocStatus = 'draft' | 'confirmed' | 'approved' | 'cancelled'
 
 export interface Company {
   name: string

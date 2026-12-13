@@ -35,6 +35,10 @@ export const JOB_KINDS: Record<JobKind, string> = {
   other: 'อื่นๆ',
 }
 
+/** Line title of a service charge on a quotation / receipt. */
+export const svcTitle = (k: JobKind) =>
+  ({ install: 'ค่าบริการติดตั้งแอร์', clean: 'ค่าบริการล้างแอร์', repair: 'ค่าบริการซ่อมแอร์', check: 'ค่าบริการตรวจเช็ก/สำรวจหน้างาน', other: 'ค่าบริการ' })[k]
+
 export const JOB_STATUS: Record<JobStatus, { th: string; cls: string; partner: string }> = {
   new: { th: 'รอนัด', cls: 'bg-slate-100 text-slate-700', partner: 'รอนัด' },
   assigned: { th: 'รอช่างรับ', cls: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200', partner: 'งานใหม่' },
@@ -171,6 +175,13 @@ export async function listPartners(): Promise<Partner[]> {
 
 export async function suggestPrice(kind: JobKind, items: JobItem[]): Promise<number | null> {
   const { data, error } = await db().rpc('job_suggest_price', { job_kind: kind, job_items: items })
+  if (error) return null
+  return num(data)
+}
+
+/** The technician's fee for these items — what the service costs the company. Admins only (null for anyone else). */
+export async function suggestCost(kind: JobKind, items: JobItem[]): Promise<number | null> {
+  const { data, error } = await db().rpc('job_cost', { job_kind: kind, job_items: items })
   if (error) return null
   return num(data)
 }

@@ -24,6 +24,12 @@ export const num = (n: number | null | undefined) => (n == null ? '—' : thb.fo
 export const kbtu = (n: number | null | undefined) =>
   n == null ? '—' : n >= 1000 ? `${(Math.floor(n / 100) / 10).toLocaleString('th-TH')}K` : String(n)
 
+/** BTU of a price row; kits that fit a range of sizes show "25,000–30,000" */
+export const btuText = (r: { btu: number | null; btuMax?: number | null }) =>
+  r.btu == null ? '—' : r.btuMax ? `${thb.format(r.btu)}–${thb.format(r.btuMax)}` : thb.format(r.btu)
+
+export const isKit = (seriesId?: string) => !!seriesId && !!catalog?.series.find((s) => s.id === seriesId)?.kit
+
 export const seriesName = (s: Series) => s.name
 
 export const norm = (s: string) => s.toLowerCase().replace(/[\s\-_./]/g, '')
@@ -56,13 +62,13 @@ export function matchItem(it: Item, f: Filters) {
   }
   if (f.btu) {
     const r = BTU_RANGES.find((x) => x.id === f.btu)!
-    if (it.btu == null || it.btu < r.min || it.btu > r.max) return false
+    if (it.btu == null || it.btu > r.max || (it.btuMax ?? it.btu) < r.min) return false
   }
   const q = f.q.trim()
   if (q) {
     const n = Number(q.replace(/[,k]/gi, (m) => (m.toLowerCase() === 'k' ? '000' : '')))
     if (Number.isFinite(n) && n >= 1000) {
-      return it.btu != null && Math.abs(it.btu - n) / n <= 0.12
+      return it.btu != null && (Math.abs(it.btu - n) / n <= 0.12 || (it.btuMax != null && n >= it.btu && n <= it.btuMax))
     }
     const hay = norm([it.model, s.name, s.descTh, s.titleTh, ...s.models, it.compressor, s.refrigerant].join(' '))
     return q

@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  ArrowDown, ArrowUp, Ban, Building2, ChevronDown, Copy, FilePlus2, ImagePlus, Loader2, PenLine,
-  Eye, Pencil, Plus, Printer, ReceiptText, Save, Search, Share2, Trash2, User, UserCheck, Wrench, X,
-} from 'lucide-react'
+import { ArrowDown, ArrowUp, Ban, Building2, ChevronDown, Copy, FilePlus2, ImagePlus, Loader2, PenLine, Eye, Pencil, Plus, Printer, ReceiptText, Save, Search, Share2, Trash2, User, UserCheck, Wrench, X, HardHat, Undo2, CheckCircle2, FileText } from 'lucide-react'
 import { useAuth, useRoles } from '../auth/AuthProvider'
-import { loadCompany, nextDocNo, saveCompany, saveCustomer, saveQuote, setQuoteStatus } from '../db'
-import { addUnits } from '../jobs'
+import { loadCompany, loadMemberSignature, loadOwnSignature, nextDocNo, saveCompany, saveCustomer, saveOwnSignature, saveQuote, setMyName, setQuoteStatus } from '../db'
+import { AIR_TYPES, JOB_KINDS, addUnits, suggestCost, suggestPrice, svcTitle, type JobKind } from '../jobs'
 import type { Company, CustomerRec, DocKind, QuoteDoc, QuoteLine } from '../types'
 import { CustomerPicker, customerOf, differs, sameName } from './Customers'
-import { baht, catalog, num, useLocalState } from '../lib'
+import { baht, catalog, isKit, num, useLocalState } from '../lib'
 import {
-  CHAINED_3, DOC_KINDS, STATUS, shownStatus, PAID_BY, addDays, bahtText, defaultPricing, emptyCompany, emptyCustomer, exVat, lineCost, lineDiscount, lineRefs, lineSellPrice, pricingFor, profitOf, sellPrice, unitCost as unitCostOf, type Pricing, productNotes, lineGross, lineNet, money, newDoc, nextQuoteNo,
+  CHAINED_3, withProductNotes, DOC_KINDS, STATUS, shownStatus, PAID_BY, addDays, bahtText, defaultPricing, emptyCompany, emptyCustomer, exVat, lineCost, lineDiscount, lineRefs, pricingFor, profitOf, sellPrice, unitCost as unitCostOf, type Pricing, productNotes, lineGross, lineNet, money, newDoc, nextQuoteNo,
   thaiDate, totals, uid,
 } from '../quote'
 
@@ -53,6 +50,14 @@ function trimImage(src: string): Promise<string> {
 const field =
   'block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-navy-500 focus:ring-2 focus:ring-navy-100'
 
+/** Append ready-made notes, skipping lines that are already there. */
+const addNotes = (cur: string, add: string) => {
+  const fresh = add.split('\n').filter((l) => l.trim() && !cur.includes(l.trim()))
+  return [cur.trimEnd(), ...fresh].filter(Boolean).join('\n')
+}
+
+const lockedCls = 'disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-600'
+
 /** Company profile (printed on every document), loaded once per signed-in user. */
 export function useCompany() {
   const { session, member } = useAuth()
@@ -69,6 +74,8 @@ export function useCompany() {
     if (!userId) return
     let live = true
     loadCompany(userId, !isAdmin)
+      // sales print the admin's company details with their own signature
+      .then(async (r) => (r.shared ? { ...r, company: { ...r.company, signature: await loadOwnSignature(userId).catch(() => '') } } : r))
       .then((r) => { if (live) { setCompany(r.company); setShared(r.shared); setLoaded(true) } })
       .catch((e) => live && setError((e as Error).message))
     return () => { live = false }
@@ -79,18 +86,53 @@ export function useCompany() {
     return () => { live = false }
   }, [company.signature])
   const persist = useCallback(
-    (c?: Company) => { if (!shared) saveCompany(userId, c ?? company).catch((e) => setError((e as Error).message)) },
+    (c?: Company) => {
+      // sales keep only their signature; everything else is the admin's
+      const done = shared ? saveOwnSignature(userId, (c ?? company).signature) : saveCompany(userId, c ?? company)
+      return done.then(() => true, (e) => { setError((e as Error).message); return false })
+    },
     [userId, company, shared],
   )
   return { company, setCompany, persist, loaded, error, signature, shared }
 }
 export type CompanyState = ReturnType<typeof useCompany>
 
+const sigCache = new Map<string, Promise<string>>()
+/** Signature printed on a document: the issuer's. Admins opening a sale's document get that sale's signature. */
+export function useIssuerSignature(ownerId: string | null | undefined, co: CompanyState) {
+  const { session } = useAuth()
+  const mine = !ownerId || ownerId === session?.user.id
+  const [other, setOther] = useState<{ id: string; sig: string } | null>(null)
+  useEffect(() => {
+    if (mine || !ownerId) return
+    let live = true
+    if (!sigCache.has(ownerId)) sigCache.set(ownerId, loadMemberSignature(ownerId).then(trimImage))
+    sigCache.get(ownerId)!.then((sig) => live && setOther({ id: ownerId, sig }))
+    return () => { live = false }
+  }, [ownerId, mine])
+  return mine ? co.signature : other?.id === ownerId ? other.sig : ''
+}
+
 /**
  * Document editor. Without `savedId` it is the unsaved document (built from the catalog):
  * “สร้าง…” saves it and the database issues its number. With `savedId` it edits a saved document.
  */
-export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, co, dealerPrices, showCost, onSaved, onPickCatalog, customers, onCustomersChanged, onUnitsChanged, ownerId }: {
+/** A service charge as a document line, priced from the shop's rate table. */
+export async function svcLine(kind: JobKind, category: string, btu: number | null, qty: number, withCost = false): Promise<QuoteLine> {
+  const one = [{ title: '', category, btu, qty: 1 }]
+  const [p, fee] = await Promise.all([suggestPrice(kind, one), withCost ? suggestCost(kind, one) : null])
+  const price = p ?? 0
+  return {
+    key: uid(), seriesId: 'svc', svc: { kind, category, btu }, btu: null,
+    title: svcTitle(kind),
+    desc: [AIR_TYPES[category] && `แอร์${AIR_TYPES[category]}`, btu ? `${num(btu)} BTU` : ''].filter(Boolean).join(' '),
+    qty, unit: 'เครื่อง', price, discount: 0, discountType: 'percent',
+    // the technician's fee is the cost of the service (admins only)
+    ...(fee ? { cost: fee } : {}),
+  }
+}
+
+export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, co, dealerPrices, showCost, onSaved, onPickCatalog, customers, onCustomersChanged, onUnitsChanged, ownerId, issuerId, issuerName }: {
   open: boolean
   onClose: () => void
   doc: QuoteDoc
@@ -112,14 +154,43 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
   onUnitsChanged?: () => void
   /** admins issuing a document for a sale (receipt of that sale's quotation): the owner of the new document */
   ownerId?: string
+  /** who issued the saved document (their signature is printed); empty = the signed-in user */
+  issuerId?: string
+  /** the issuer's account name: printed under the signature (falls back to the name typed in the document) */
+  issuerName?: string
 }) {
   const { company, setCompany, persist: persistCompany, loaded: companyLoaded } = co
+  const { member, refreshMember } = useAuth()
+  const { isAdmin } = useRoles()
+  const sig = useIssuerSignature(issuerId, co)
+  // the member's own name: printed under their signature on the documents they issue
+  const [myName, setMyNameText] = useState<string | null>(null)
+  const nameValue = myName ?? member?.full_name ?? ''
+  const saveName = async () => {
+    const name = nameValue.trim()
+    if (myName == null || name === (member?.full_name ?? '')) return
+    try {
+      await setMyName(name)
+      refreshMember()
+      // an unsaved document still carrying the old name (or none) follows the new one
+      if (!savedId) setDoc((d) => (!d.seller || d.seller === (member?.full_name ?? '') ? { ...d, seller: name } : d))
+    } catch (e) { setError((e as Error).message) }
+  }
+  // company name, address, tax id and branch are fixed; an admin has to unlock them to change
+  const [unlocked, setUnlocked] = useState(false)
+  const locked = !isAdmin || !unlocked
+  // a new document is issued in the name of the signed-in member
+  const sellerSet = useRef(false)
+  useEffect(() => {
+    if (sellerSet.current || savedId || !member?.full_name) return
+    sellerSet.current = true
+    if (!doc.seller) setDoc((d) => (d.seller ? d : { ...d, seller: member.full_name }))
+  }, [member?.full_name]) // eslint-disable-line react-hooks/exhaustive-deps
   const [status, setStatus] = useState<'idle' | 'saving'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [showAcc, setShowAcc] = useState(false)
-  const [storedPricing, setPricing] = useLocalState<Pricing>('pref.pricing', defaultPricing)
+  const [storedPricing] = useLocalState<Pricing>('pref.pricing', defaultPricing)
   const pricing: Pricing = { ...defaultPricing, ...storedPricing, prices: dealerPrices }
-  const setP = (p: Partial<Pricing>) => setPricing((x) => ({ ...defaultPricing, ...x, ...p }))
   const [customDiscount, setCustomDiscount] = useState(false)
   const [preview, setPreview] = useState(false)
   const t = totals(doc)
@@ -139,11 +210,6 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
   const linked = customers.find((x) => x.id === doc.customerId)
   const patch = (p: Partial<QuoteDoc>) => setDoc((d) => ({ ...d, ...p }))
 
-  useEffect(() => {
-    // a new quotation starts with the company's usual notes
-    if (open && !savedId && companyLoaded)
-      setDoc((d) => (d.notes || d.kind !== 'quotation' ? d : { ...d, notes: company.defaultNotes }))
-  }, [open, savedId, companyLoaded, company.defaultNotes, setDoc])
 
   useEffect(() => {
     if (!open) return
@@ -159,10 +225,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
   const preset = doc.discount === 0 ? 'none' : doc.discountType === 'percent' && CHAINED_3.some((c) => c.pct === doc.discount) ? String(doc.discount) : 'custom'
   const discountChoice = customDiscount ? 'custom' : preset
 
-  const outdated = doc.lines.filter((l) => { const p = lineSellPrice(l, pricing); return p != null && p !== l.price }).length
   const pf = profitOf(doc, pricing)
-  const applyMarkup = () =>
-    setDoc((d) => ({ ...d, lines: d.lines.map((l) => { const p = lineSellPrice(l, pricing); return p == null ? l : { ...l, price: p } }) }))
   const openCompany = () => {
     const el = document.getElementById('sec-company') as HTMLDetailsElement | null
     if (!el) return
@@ -191,6 +254,26 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
     })
   const addCustom = () =>
     setDoc((d) => ({ ...d, lines: [...d.lines, { key: uid(), title: '', desc: '', qty: 1, unit: 'รายการ', price: 0, discount: 0, discountType: 'percent' }] }))
+  /** A service (install / clean / repair…) as a line; the price comes from the rate table when there is one. */
+  const [svc, setSvc] = useState<{ kind: JobKind; category: string; btu: string; qty: string } | null>(null)
+  const [svcBusy, setSvcBusy] = useState(false)
+  const addSvc = async () => {
+    if (!svc) return
+    setSvcBusy(true)
+    const line = await svcLine(svc.kind, svc.category, Number(svc.btu.replace(/,/g, '')) || null, Math.max(1, Math.round(Number(svc.qty)) || 1), isAdmin)
+    setDoc((d) => ({ ...d, lines: [...d.lines, line] }))
+    setSvcBusy(false)
+    setSvc(null)
+  }
+  // air-cons in this document that have no installation line yet
+  const toInstall = doc.lines.filter((l) => l.ref && l.seriesId && l.seriesId !== 'acc' && !isKit(l.seriesId) && l.btu)
+    .filter((l) => !doc.lines.some((x) => x.svc?.kind === 'install' && x.svc.btu === l.btu && x.svc.category === (catalog.series.find((s) => s.id === l.seriesId)?.category ?? '')))
+  const addInstallAll = async () => {
+    setSvcBusy(true)
+    const lines = await Promise.all(toInstall.map((l) => svcLine('install', catalog.series.find((s) => s.id === l.seriesId)?.category ?? '', l.btu ?? null, l.qty, isAdmin)))
+    setDoc((d) => ({ ...d, lines: [...d.lines, ...lines] }))
+    setSvcBusy(false)
+  }
   const addAcc = (i: number) => {
     const a = accessories()[i]
     setDoc((d) => ({
@@ -200,17 +283,22 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
   }
 
   /* ── persistence ── */
-  const save = async () => {
+  // the linked customer's name was changed here: ask whether to rename them or add a new customer
+  const [askName, setAskName] = useState(false)
+  const save = async (as?: 'rename' | 'new') => {
+    const typed = doc.customer.name.trim()
+    if (!as && linked && custTouched.current && typed && typed !== linked.name.trim()) { setAskName(true); return }
+    setAskName(false)
     setStatus('saving')
     setError(null)
     try {
-      const d = { ...doc, customerId: await syncCustomer() }
+      const d = { ...doc, seller: issuerName || doc.seller, customerId: await syncCustomer(as === 'new') }
       const { id, no } = await saveQuote(d, t.grand, savedId, ownerId)
       // issuing a receipt from a quotation approves that quotation
       if (!savedId && doc.kind === 'receipt' && doc.sourceId) await setQuoteStatus(doc.sourceId, 'approved')
       // the air-cons sold on a new receipt go to the customer's list (for installation / cleaning)
       if (!savedId && d.kind === 'receipt' && d.customerId) {
-        const us = d.lines.filter((l) => l.seriesId && l.seriesId !== 'acc' && l.ref).flatMap((l) => {
+        const us = d.lines.filter((l) => l.seriesId && l.seriesId !== 'acc' && !isKit(l.seriesId) && l.ref).flatMap((l) => {
           const s = catalog.series.find((x) => x.id === l.seriesId)
           return Array.from({ length: Math.max(1, Math.min(50, Math.round(l.qty))) }, () => ({
             customer_id: d.customerId, title: l.model || l.title, model: l.model ?? '', category: s?.category ?? '', btu: l.btu ?? null, receipt_id: id, purchased_on: d.date,
@@ -227,11 +315,11 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
     }
   }
   /** The document's customer goes into the customer list (new), or updates it (details changed here). */
-  const syncCustomer = async (): Promise<string> => {
+  const syncCustomer = async (asNew = false): Promise<string> => {
     const cust = doc.customer
     if (!cust.name.trim()) return ''
     try {
-      if (linked) {
+      if (linked && !asNew) {
         if (custTouched.current && differs(customerOf(linked), cust)) {
           await saveCustomer({ ...linked, ...cust }, linked.id)
           onCustomersChanged()
@@ -251,13 +339,13 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
   }
   const clearDoc = () => {
     if (doc.lines.length && !window.confirm('ล้างรายการทั้งหมดในใบนี้?')) return
-    setDoc(() => newDoc('', doc.kind === 'quotation' ? company.defaultNotes : '', doc.kind))
+    setDoc(() => newDoc('', '', doc.kind))
   }
   /** Unsaved document: switch its type, keeping customer and lines. */
   const switchKind = (k: DocKind) => {
     if (k === doc.kind) return
     setDoc((d) => ({
-      ...newDoc('', k === 'quotation' ? company.defaultNotes : '', k),
+      ...newDoc('', '', k),
       customer: d.customer, customerId: d.customerId, lines: d.lines, discount: d.discount, discountType: d.discountType, withholding: d.withholding,
       seller: d.seller, signed: d.signed, refNo: d.refNo, sourceId: d.sourceId,
       notes: k === 'quotation' ? d.notes : '',
@@ -309,6 +397,15 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
               <Building2 size={18} className="shrink-0" />
               <span className="flex-1">ยังไม่ได้ใส่ข้อมูลบริษัท — ชื่อร้าน โลโก้ ที่อยู่ และบัญชีธนาคารจะยังไม่ขึ้นบนเอกสาร</span>
               <button onClick={openCompany} className="shrink-0 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700">กรอกตอนนี้</button>
+            </div>
+          )}
+          {member && !member.full_name && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+              <PenLine size={18} className="shrink-0" />
+              <span className="min-w-[12rem] flex-1">บัญชีของคุณยังไม่มีชื่อ-นามสกุล — ใช้พิมพ์ใต้ลายเซ็นในเอกสารที่คุณออก</span>
+              <input value={nameValue} onChange={(e) => setMyNameText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveName()} placeholder="ชื่อ นามสกุล" aria-label="ชื่อ-นามสกุลของคุณ"
+                className="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-amber-500 sm:w-56" />
+              <button onClick={saveName} disabled={!nameValue.trim()} className="shrink-0 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-40">บันทึกชื่อ</button>
             </div>
           )}
           {/* document type (only before it is created) */}
@@ -374,21 +471,12 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
             </div>
           </Section>
 
-          {/* pricing */}
-          {showCost && <PricingSection pricing={pricing} setP={setP} />}
-
           {/* lines */}
           <div>
             <div className="mb-2 flex items-baseline justify-between">
               <h3 className="font-bold text-navy-900">รายการ <span className="text-sm font-normal text-slate-400">({doc.lines.length})</span></h3>
               {onPickCatalog && <button onClick={onPickCatalog} className="flex items-center gap-1 text-sm font-semibold text-navy-700 hover:underline"><Search size={14} /> เลือกจากแคตตาล็อก</button>}
             </div>
-            {outdated > 0 && (
-              <div className="mb-2.5 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">
-                <span className="flex-1">ราคา {outdated} รายการยังไม่ตรงกับ “ตั้งราคา” ล่าสุด</span>
-                <button onClick={applyMarkup} className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700">อัปเดตราคา</button>
-              </div>
-            )}
             {doc.lines.length === 0 && (
               <div className="rounded-2xl border-2 border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
                 ยังไม่มีรายการ — กด <Plus size={14} className="inline" /> ในหน้าแคตตาล็อก หรือเพิ่มรายการเองด้านล่าง
@@ -407,7 +495,35 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
               <button onClick={() => setShowAcc((v) => !v)} className="flex items-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">
                 <Wrench size={15} /> อุปกรณ์เสริม <ChevronDown size={14} className={showAcc ? 'rotate-180' : ''} />
               </button>
+              <button onClick={() => setSvc((v) => (v ? null : { kind: 'clean', category: 'wall', btu: '', qty: '1' }))} className="flex items-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">
+                <HardHat size={15} /> งานบริการ <ChevronDown size={14} className={svc ? 'rotate-180' : ''} />
+              </button>
+              {toInstall.length > 0 && (
+                <button onClick={addInstallAll} disabled={svcBusy} className="flex items-center gap-1.5 rounded-xl border border-dashed border-emerald-300 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">
+                  <Plus size={15} /> ค่าติดตั้งแอร์ในใบนี้ ({toInstall.reduce((a, l) => a + l.qty, 0)} เครื่อง)
+                </button>
+              )}
             </div>
+            {svc && (
+              <div className="mt-2 grid grid-cols-2 items-end gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200 sm:grid-cols-[1fr_1fr_7rem_5rem_auto]">
+                <F label="ประเภทงาน">
+                  <select value={svc.kind} onChange={(e) => setSvc({ ...svc, kind: e.target.value as JobKind })} className={field}>
+                    {(Object.keys(JOB_KINDS) as JobKind[]).map((k) => <option key={k} value={k}>{JOB_KINDS[k]}</option>)}
+                  </select>
+                </F>
+                <F label="ชนิดแอร์">
+                  <select value={svc.category} onChange={(e) => setSvc({ ...svc, category: e.target.value })} className={field}>
+                    {Object.entries(AIR_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                </F>
+                <F label="BTU"><input value={svc.btu} onChange={(e) => setSvc({ ...svc, btu: e.target.value })} inputMode="numeric" placeholder="เช่น 12000" className={field} /></F>
+                <F label="จำนวน"><input value={svc.qty} onChange={(e) => setSvc({ ...svc, qty: e.target.value })} inputMode="numeric" className={field} /></F>
+                <button onClick={addSvc} disabled={svcBusy} className="col-span-2 flex items-center justify-center gap-1.5 rounded-lg bg-navy-800 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-900 disabled:opacity-50 sm:col-span-1">
+                  {svcBusy ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} เพิ่ม
+                </button>
+                <p className="col-span-2 text-xs text-slate-500 sm:col-span-5">ราคาดึงจากตาราง “ช่าง & ค่าแรง” ตามประเภทงานและขนาด BTU — ถ้ายังไม่มีในตารางจะเป็น 0 ให้ใส่ราคาเอง · แก้ราคาได้ในรายการ</p>
+              </div>
+            )}
             {showAcc && (
               <div className="mt-2 divide-y divide-slate-100 rounded-xl bg-slate-50 ring-1 ring-slate-200">
                 {accessories().map((a, i) => (
@@ -504,32 +620,42 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
                   <datalist id="paid-by">{PAID_BY.map((x) => <option key={x} value={x} />)}</datalist>
                 </F>
               )}
-              <F label={kind.seller}><input value={doc.seller} onChange={(e) => patch({ seller: e.target.value })} placeholder="ชื่อพนักงานขาย" className={field} /></F>
+              <F label={`${kind.seller} (ชื่อพิมพ์ใต้ลายเซ็น)`}>
+                {issuerName
+                  ? <input value={issuerName} disabled title="มาจากชื่อของบัญชีผู้ออกเอกสาร — แก้ได้ในส่วน “ชื่อและลายเซ็นของคุณ”" className={`${field} ${lockedCls}`} />
+                  : <input value={doc.seller} onChange={(e) => patch({ seller: e.target.value })} placeholder="ชื่อพนักงานขาย" className={field} />}
+              </F>
               <F label="อ้างอิงเอกสาร"><input value={doc.refNo} onChange={(e) => patch({ refNo: e.target.value })} placeholder="เช่น เลขใบเสนอราคา / PO" className={field} /></F>
               <label className="flex cursor-pointer items-center gap-2 self-end pb-2 text-sm font-semibold text-slate-700 sm:col-span-2">
                 <input type="checkbox" checked={doc.copies} onChange={(e) => patch({ copies: e.target.checked })} className="h-4 w-4 accent-navy-800" />
                 พิมพ์ต้นฉบับ + สำเนา (2 หน้า)
               </label>
-              {company.signature && (
+              {sig && (
                 <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 sm:col-span-3">
                   <input type="checkbox" checked={doc.signed} onChange={(e) => patch({ signed: e.target.checked })} className="h-4 w-4 accent-navy-800" />
                   ใส่ลายเซ็นและวันที่ในช่อง “{kind.sign[1]}”
                 </label>
               )}
               <F label={doc.kind === 'quotation' ? 'หมายเหตุทั่วไป (ของร้านคุณ — ค่าติดตั้ง การชำระเงิน ระยะเวลา)' : 'หมายเหตุ'} className="sm:col-span-3">
-                <textarea value={doc.notes} onChange={(e) => patch({ notes: e.target.value })} rows={doc.kind === 'quotation' ? 7 : 3} className={field} />
+                <textarea value={doc.notes} onChange={(e) => patch({ notes: e.target.value })} rows={doc.kind === 'quotation' ? 7 : 3}
+                  placeholder="เว้นว่างได้ — พิมพ์เอง หรือกดปุ่มด้านล่างเพื่อใส่ข้อความสำเร็จรูป" className={field} />
               </F>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold sm:col-span-3">
-                <button onClick={() => { const next = { ...company, defaultNotes: doc.notes }; setCompany(next); persistCompany(next) }} className="text-navy-700 hover:underline">
-                  ตั้งเป็นหมายเหตุเริ่มต้นของใบใหม่
-                </button>
-                <button onClick={() => patch({ notes: company.defaultNotes })} className="text-slate-500 hover:underline">ใช้หมายเหตุเริ่มต้น</button>
+                <button onClick={() => patch({ notes: addNotes(doc.notes, company.defaultNotes) })} disabled={!company.defaultNotes}
+                  className="rounded-lg px-2.5 py-1.5 text-navy-700 ring-1 ring-navy-100 hover:bg-navy-50 disabled:opacity-40">+ ใส่หมายเหตุมาตรฐานของร้าน</button>
+                {doc.kind === 'quotation' && productNotes(doc.lines).length > 0 && (
+                  <button onClick={() => setDoc((d) => withProductNotes({ ...d, autoNotes: [] }) ?? d)}
+                    className="rounded-lg px-2.5 py-1.5 text-navy-700 ring-1 ring-navy-100 hover:bg-navy-50">+ ใส่เงื่อนไขตามรุ่นจากแฟ้ม STAR-AIRE</button>
+                )}
+                {doc.notes && <button onClick={() => patch({ notes: '' })} className="px-1 py-1.5 text-slate-500 hover:underline">ล้างหมายเหตุ</button>}
+                {isAdmin && doc.notes && doc.notes !== company.defaultNotes && (
+                  <button onClick={() => { const next = { ...company, defaultNotes: doc.notes }; setCompany(next); persistCompany(next) }} className="ml-auto px-1 py-1.5 text-slate-500 hover:underline">
+                    ตั้งข้อความนี้เป็นหมายเหตุมาตรฐาน
+                  </button>
+                )}
               </div>
               <div className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-600 sm:col-span-3">
-                เงื่อนไขตามรุ่นจากแฟ้ม STAR-AIRE (การรับประกัน สิ่งที่ไม่รวมในราคา ฯลฯ) จะ<b>เพิ่มลงหมายเหตุให้อัตโนมัติ</b>เมื่อเพิ่มแอร์ — แก้หรือลบในช่องหมายเหตุได้เลย
-                {doc.autoNotes.length > 0 && (
-                  <button onClick={() => patch({ autoNotes: [] })} className="ml-1 font-semibold text-navy-700 hover:underline">ใส่ข้อที่ลบไปกลับคืน</button>
-                )}
+                หมายเหตุจะว่างไว้จนกว่าจะพิมพ์เองหรือกดปุ่มใส่ — ระบบไม่ใส่ให้อัตโนมัติ ข้อความที่ใส่แล้วแก้หรือลบได้
                 {doc.productNotes !== false && productNotes(doc.lines).length > 0 && (
                   <label className="mt-2 flex cursor-pointer items-center gap-2 font-semibold text-slate-700">
                     <input type="checkbox" checked onChange={() => patch({ productNotes: false })} className="h-4 w-4 accent-navy-800" />
@@ -540,38 +666,62 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
             </div>
           </Section>
 
-          {/* company (sales use the details the admin set) */}
-          {!co.shared && <Section id="sec-company" icon={<Building2 size={16} />} title="ข้อมูลบริษัทผู้ออกเอกสาร" subtitle={company.name || 'ยังไม่ได้ตั้งค่า — กรอกครั้งเดียว ใช้ทุกใบ'}>
+          {/* company: fixed details set by the admin; everyone uploads their own signature */}
+          <Section id="sec-company" icon={<Building2 size={16} />} title="ข้อมูลบริษัท · ชื่อและลายเซ็นของคุณ" subtitle={[company.name || 'ยังไม่ได้ตั้งค่า', member?.full_name ? `ผู้ออกเอกสาร: ${member.full_name}` : 'ยังไม่ได้ตั้งชื่อของคุณ'].join(' · ')}>
             <div className="grid gap-3 sm:grid-cols-2" onBlur={() => persistCompany()}>
-              <div className="flex items-center gap-3 sm:col-span-2">
-                <label className="flex h-20 w-36 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400 hover:border-navy-300">
-                  {company.logo ? <img src={company.logo} alt="โลโก้" className="max-h-full max-w-full object-contain" /> : <span className="flex flex-col items-center text-xs"><ImagePlus size={20} />อัปโหลดโลโก้</span>}
-                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onImage('logo', e.target.files?.[0])} />
-                </label>
-                {company.logo && (
-                  <button onClick={() => { const next = { ...company, logo: '' }; setCompany(next); persistCompany(next) }} className="text-xs font-semibold text-rose-600 hover:underline">ลบโลโก้</button>
+              <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+                {isAdmin && (
+                  <>
+                    <label className="flex h-20 w-36 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400 hover:border-navy-300">
+                      {company.logo ? <img src={company.logo} alt="โลโก้" className="max-h-full max-w-full object-contain" /> : <span className="flex flex-col items-center text-xs"><ImagePlus size={20} />อัปโหลดโลโก้</span>}
+                      <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onImage('logo', e.target.files?.[0])} />
+                    </label>
+                    {company.logo && (
+                      <button onClick={() => { const next = { ...company, logo: '' }; setCompany(next); persistCompany(next) }} className="text-xs font-semibold text-rose-600 hover:underline">ลบโลโก้</button>
+                    )}
+                  </>
                 )}
-                <label className="ml-auto flex h-20 w-36 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-white text-slate-400 hover:border-navy-300">
-                  {company.signature ? <img src={company.signature} alt="ลายเซ็น" className="max-h-full max-w-full object-contain" /> : <span className="flex flex-col items-center text-xs"><PenLine size={20} />อัปโหลดลายเซ็น</span>}
-                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onImage('signature', e.target.files?.[0])} />
+                <label className="min-w-[12rem] flex-1 text-xs font-semibold text-slate-500" onBlur={(e) => { e.stopPropagation(); saveName() }}>
+                  <span className="mb-1 block">ชื่อ-นามสกุลของคุณ (พิมพ์ใต้ลายเซ็น)</span>
+                  <input value={nameValue} onChange={(e) => setMyNameText(e.target.value)} placeholder="เช่น สมชาย ใจดี" className={field} />
                 </label>
-                {company.signature && (
-                  <button onClick={() => { const next = { ...company, signature: '' }; setCompany(next); persistCompany(next) }} className="text-xs font-semibold text-rose-600 hover:underline">ลบลายเซ็น</button>
+                <div className="ml-auto flex items-center gap-3">
+                  <div className="text-right text-xs text-slate-500">
+                    <div className="font-semibold text-slate-700">ลายเซ็นของคุณ</div>
+                    <div>ใช้กับเอกสารที่คุณเป็นผู้ออก</div>
+                    {company.signature && (
+                      <button onClick={() => { const next = { ...company, signature: '' }; setCompany(next); persistCompany(next) }} className="mt-0.5 font-semibold text-rose-600 hover:underline">ลบลายเซ็น</button>
+                    )}
+                  </div>
+                  <label className="flex h-20 w-36 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-white text-slate-400 hover:border-navy-300">
+                    {company.signature ? <img src={company.signature} alt="ลายเซ็น" className="max-h-full max-w-full object-contain" /> : <span className="flex flex-col items-center text-xs"><PenLine size={20} />อัปโหลดลายเซ็น</span>}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onImage('signature', e.target.files?.[0])} />
+                  </label>
+                </div>
+              </div>
+              <F label="ชื่อบริษัท / ร้าน" className="sm:col-span-2"><input value={company.name} disabled={locked} onChange={(e) => setCompany({ ...company, name: e.target.value })} className={`${field} ${lockedCls}`} /></F>
+              <F label="ที่อยู่" className="sm:col-span-2"><textarea value={company.address} disabled={locked} onChange={(e) => setCompany({ ...company, address: e.target.value })} rows={2} className={`${field} ${lockedCls}`} /></F>
+              <F label="เลขประจำตัวผู้เสียภาษี"><input value={company.taxId} disabled={locked} onChange={(e) => setCompany({ ...company, taxId: e.target.value })} inputMode="numeric" className={`${field} ${lockedCls}`} /></F>
+              <F label="สาขา"><input value={company.branch} disabled={locked} onChange={(e) => setCompany({ ...company, branch: e.target.value })} className={`${field} ${lockedCls}`} /></F>
+              <div className="flex items-center gap-2 text-xs text-slate-500 sm:col-span-2">
+                <span>ชื่อ ที่อยู่ เลขผู้เสียภาษี และสาขา ล็อกไว้ ใช้เหมือนกันทุกใบ</span>
+                {isAdmin && (
+                  <button onClick={() => setUnlocked((x) => !x)} className="font-semibold text-navy-700 hover:underline">{unlocked ? 'ล็อกกลับ' : 'ปลดล็อกเพื่อแก้ไข (แอดมิน)'}</button>
                 )}
               </div>
-              <F label="ชื่อบริษัท / ร้าน" className="sm:col-span-2"><input value={company.name} onChange={(e) => setCompany({ ...company, name: e.target.value })} placeholder="บริษัท ตัวอย่าง จำกัด" className={field} /></F>
-              <F label="ที่อยู่" className="sm:col-span-2"><textarea value={company.address} onChange={(e) => setCompany({ ...company, address: e.target.value })} rows={2} className={field} /></F>
-              <F label="เลขประจำตัวผู้เสียภาษี"><input value={company.taxId} onChange={(e) => setCompany({ ...company, taxId: e.target.value })} inputMode="numeric" className={field} /></F>
-              <F label="สาขา"><input value={company.branch} onChange={(e) => setCompany({ ...company, branch: e.target.value })} className={field} /></F>
-              <F label="โทรศัพท์"><input value={company.phone} onChange={(e) => setCompany({ ...company, phone: e.target.value })} className={field} /></F>
-              <F label="อีเมล"><input value={company.email} onChange={(e) => setCompany({ ...company, email: e.target.value })} className={field} /></F>
-              <F label="เว็บไซต์ / LINE" className="sm:col-span-2"><input value={company.website} onChange={(e) => setCompany({ ...company, website: e.target.value })} className={field} /></F>
-              <F label="ช่องทางชำระเงิน / บัญชีธนาคาร (พิมพ์บนใบเสนอราคาและใบวางบิล)" className="sm:col-span-2">
-                <textarea value={company.payment} onChange={(e) => setCompany({ ...company, payment: e.target.value })} rows={3}
-                  placeholder={'โปรดโอนเงินเข้าบัญชี ชื่อบัญชี (ชื่อบริษัท)\nธนาคาร ... สาขา ... เลขที่บัญชี ...'} className={field} />
-              </F>
+              {isAdmin && (
+                <>
+                  <F label="โทรศัพท์"><input value={company.phone} onChange={(e) => setCompany({ ...company, phone: e.target.value })} className={field} /></F>
+                  <F label="อีเมล"><input value={company.email} onChange={(e) => setCompany({ ...company, email: e.target.value })} className={field} /></F>
+                  <F label="เว็บไซต์ / LINE" className="sm:col-span-2"><input value={company.website} onChange={(e) => setCompany({ ...company, website: e.target.value })} className={field} /></F>
+                  <F label="ช่องทางชำระเงิน / บัญชีธนาคาร (พิมพ์บนใบเสนอราคาและใบวางบิล)" className="sm:col-span-2">
+                    <textarea value={company.payment} onChange={(e) => setCompany({ ...company, payment: e.target.value })} rows={3}
+                      placeholder={'โปรดโอนเงินเข้าบัญชี ชื่อบัญชี (ชื่อบริษัท)\nธนาคาร ... สาขา ... เลขที่บัญชี ...'} className={field} />
+                  </F>
+                </>
+              )}
             </div>
-          </Section>}
+          </Section>
         </div>
 
         <div className="flex items-baseline justify-between border-t border-slate-200 px-4 pt-2.5 text-sm sm:px-6">
@@ -586,13 +736,35 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
               <Trash2 size={15} /> <span className="hidden sm:inline">ล้างใบนี้</span>
             </button>
           )}
-          <button onClick={save} disabled={!doc.lines.length || status === 'saving'}
+          <button onClick={() => save()} disabled={!doc.lines.length || status === 'saving'}
             className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy-800 px-4 py-3 text-sm font-semibold text-white hover:bg-navy-900 disabled:opacity-40">
             {status === 'saving' ? <Loader2 size={16} className="animate-spin" /> : editing ? <Save size={16} /> : <FilePlus2 size={16} />}
             {editing ? 'บันทึกการแก้ไข' : `สร้าง${kind.th}`}
           </button>
         </div>
       </section>
+
+      {askName && linked && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-label="ชื่อลูกค้าเปลี่ยน">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+            <h3 className="text-base font-bold text-navy-900">ชื่อลูกค้าไม่ตรงกับในรายชื่อ</h3>
+            <p className="mt-2 text-sm text-slate-600">
+              ใบนี้ผูกกับลูกค้า <b className="text-navy-900">{linked.name}</b> แต่ชื่อในใบเป็น <b className="text-navy-900">{doc.customer.name.trim()}</b>
+            </p>
+            <div className="mt-4 space-y-2">
+              <button onClick={() => save('new')} className="block w-full rounded-xl bg-navy-800 px-4 py-3 text-left text-sm font-semibold text-white hover:bg-navy-900">
+                เป็นลูกค้าอีกราย
+                <span className="block text-xs font-normal text-navy-100">{sameName(customers, doc.customer.name) ? 'ใช้ลูกค้าชื่อนี้ที่มีอยู่ในรายชื่อ' : 'เพิ่มเป็นลูกค้าใหม่'} · “{linked.name}” ไม่ถูกแก้</span>
+              </button>
+              <button onClick={() => save('rename')} className="block w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
+                ลูกค้ารายเดิม แค่แก้ชื่อ
+                <span className="block text-xs font-normal text-slate-500">เปลี่ยนชื่อ “{linked.name}” ในรายชื่อลูกค้าเป็นชื่อใหม่</span>
+              </button>
+              <button onClick={() => setAskName(false)} className="block w-full rounded-xl px-4 py-2.5 text-center text-sm font-semibold text-slate-500 hover:bg-slate-50">กลับไปแก้ไข</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* preview while creating / editing — printing and LINE come after it is created */}
       {preview && (
@@ -610,7 +782,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
           </div>
           <div className="flex-1 overflow-auto p-4 sm:p-8" onClick={(e) => e.target === e.currentTarget && setPreview(false)}>
             <div className="flex flex-col items-start gap-6 sm:items-center" onClick={(e) => e.target === e.currentTarget && setPreview(false)}>
-              {(doc.copies ? ['ต้นฉบับ', 'สำเนา'] : ['']).map((copy) => <QuotePaper key={copy} doc={{ ...doc, no: docNo }} company={{ ...company, signature: co.signature }} copy={copy} />)}
+              {(doc.copies ? ['ต้นฉบับ', 'สำเนา'] : ['']).map((copy) => <QuotePaper key={copy} doc={{ ...doc, no: docNo, seller: issuerName || doc.seller }} company={{ ...company, signature: sig }} copy={copy} />)}
             </div>
           </div>
         </div>
@@ -620,17 +792,29 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
 }
 
 /** A created document: the A4 paper with edit / LINE / print and, for quotations, receipt and cancel. */
-export function DocView({ doc, co, onClose, onEdit, onReceipt, onCancel, onJob }: {
+export function DocView({ doc: saved, co, issuerId, issuerName, onClose, onEdit, onReceipt, onInvoice, onConfirm, onUnconfirm, onCancel, onJob }: {
   doc: QuoteDoc
   co: CompanyState
+  /** who issued the document (their signature is printed) */
+  issuerId?: string
+  /** the issuer's account name, printed under the signature */
+  issuerName?: string
   onClose: () => void
-  onEdit: () => void
+  /** absent when the document is locked (a confirmed quotation) */
+  onEdit?: () => void
   onReceipt?: () => void
+  onInvoice?: () => void
+  /** draft quotation → confirmed (needed before billing) and back */
+  onConfirm?: () => void
+  onUnconfirm?: () => void
   onCancel?: () => void
   /** receipts: create the installation job */
   onJob?: () => void
 }) {
-  const { company, signature } = co
+  const { company } = co
+  const signature = useIssuerSignature(issuerId, co)
+  // name and signature belong to the issuer's account, not to the single document
+  const doc = issuerName && issuerName !== saved.seller ? { ...saved, seller: issuerName } : saved
   const kind = DOC_KINDS[doc.kind]
   const t = totals(doc)
   const st = shownStatus(doc)
@@ -671,13 +855,20 @@ export function DocView({ doc, co, onClose, onEdit, onReceipt, onCancel, onJob }
           <div className="truncate text-xs text-slate-500">{doc.customer.name || 'ไม่ระบุลูกค้า'} · {money(t.grand)} บาท{doc.refNo ? ` · อ้างอิง ${doc.refNo}` : ''}</div>
         </div>
         {onCancel && <button onClick={onCancel} className={`${btn} text-rose-600`}><Ban size={15} /> <span className="hidden sm:inline">ยกเลิกใบนี้</span></button>}
-        <button onClick={onEdit} className={`${btn} text-navy-800`}><Pencil size={15} /> แก้ไข</button>
+        {onEdit && <button onClick={onEdit} className={`${btn} text-navy-800`}><Pencil size={15} /> แก้ไข</button>}
         <button onClick={shareLine} className={`${btn} text-navy-800`}><Share2 size={15} /> LINE</button>
         {onJob && (
           <button onClick={onJob} className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-navy-700 ring-1 ring-navy-100 hover:bg-navy-50">
-            <Wrench size={15} /> สร้างงานติดตั้ง
+            <Wrench size={15} /> สร้างงานบริการ
           </button>
         )}
+        {onUnconfirm && <button onClick={onUnconfirm} className={`${btn} text-slate-600`}><Undo2 size={15} /> <span className="hidden sm:inline">กลับเป็นร่าง</span></button>}
+        {onConfirm && (
+          <button onClick={onConfirm} title="ยืนยันก่อน จึงจะออกใบวางบิลหรือใบเสร็จได้" className="flex items-center gap-1.5 rounded-xl bg-sky-700 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-800">
+            <CheckCircle2 size={15} /> ยืนยันใบเสนอราคา
+          </button>
+        )}
+        {onInvoice && <button onClick={onInvoice} className={`${btn} text-navy-800`}><FileText size={15} /> ออกใบวางบิล</button>}
         {onReceipt && (
           <button onClick={onReceipt} className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
             <ReceiptText size={15} /> ออกใบเสร็จ
@@ -819,7 +1010,7 @@ function LineDiscountField({ line: l, onChange }: { line: QuoteLine; onChange: (
   )
 }
 
-function PricingSection({ pricing: p, setP }: { pricing: Pricing; setP: (p: Partial<Pricing>) => void }) {
+export function PricingSection({ pricing: p, setP }: { pricing: Pricing; setP: (p: Partial<Pricing>) => void }) {
   const ex = 38900
   const sell = sellPrice(ex, p)
   const numIn = (value: number, on: (n: number) => void, label: string, w = 'w-20') => (
@@ -856,7 +1047,7 @@ function PricingSection({ pricing: p, setP }: { pricing: Pricing; setP: (p: Part
           ตัวอย่าง ราคาแฟ้ม {money(ex)} → ราคาขาย (รวม VAT) <b className="text-slate-800">{money(sell)}</b>
           <br />ทุนจริง {money(unitCostOf(ex, p))} ก่อน VAT (dealer {money(ex * (1 - p.dealer / 100))} รวม VAT{p.ship ? ` + ค่าส่ง ${money(p.ship)}` : ''}) · กำไร <b className="text-slate-800">{money(exVat(sell) - unitCostOf(ex, p))}</b>/เครื่อง
         </div>
-        <p className="text-[11px] text-slate-400">ค่าขนส่งบวกเข้าราคาแอร์ให้ลูกค้า (ไม่แยกบรรทัด) และไม่คิดกับอุปกรณ์เสริม · ตั้งค่านี้เก็บในเครื่องนี้ · ใช้กับรายการที่เพิ่มใหม่ ส่วนรายการเดิมกด “อัปเดตราคา”</p>
+        <p className="text-[11px] text-slate-400">ค่าขนส่งบวกเข้าราคาแอร์ให้ลูกค้า (ไม่แยกบรรทัด) และไม่คิดกับอุปกรณ์เสริม · ตั้งค่านี้เก็บในเครื่องนี้ · ใช้กับรายการที่เพิ่มใหม่เท่านั้น ราคาในใบที่ทำไว้แล้วไม่เปลี่ยน</p>
       </div>
     </Section>
   )
@@ -1013,22 +1204,25 @@ function QuotePaper({ doc, company, copy }: { doc: QuoteDoc; company: Company; c
         {[
           { org: c.name || 'ลูกค้า', role: kind.sign[0], name: c.contact, sig: '', date: '' },
           {
-            org: company.name || 'บริษัท', role: kind.sign[1], name: doc.kind === 'quotation' ? '' : doc.seller,
+            org: company.name || 'บริษัท', role: kind.sign[1], name: doc.seller,
             sig: doc.signed ? company.signature : '', date: doc.signed && company.signature ? thaiDate(doc.date) : '',
           },
         ].map((s) => (
           <div key={s.role} className="rounded-sm border border-slate-200 px-4 pb-3 pt-2">
             <div className="truncate text-[11px] text-navy-700">ในนาม {s.org}</div>
-            <div className="mt-2 grid grid-cols-2 items-end gap-4">
+            <div className="mt-2 grid grid-cols-2 items-start gap-4">
               <div>
                 <div className="relative h-12">
                   {/* the signature's lower edge overlaps the dotted line, like a pen signature */}
                   {s.sig && <img src={s.sig} alt="" className="absolute -bottom-6 left-1/2 max-h-12 max-w-[95%] -translate-x-1/2 object-contain mix-blend-multiply" />}
                 </div>
-                <div className="border-b border-dotted border-slate-400 pb-0.5 text-slate-600">{s.name || '\u00a0'}</div>
+                <div className="border-b border-dotted border-slate-400 pb-0.5">{'\u00a0'}</div>
+                {/* printed name under the signing line, as on Thai forms */}
+                {s.name && <div className="-mx-10 mt-1 whitespace-nowrap text-[12px] text-slate-700">({s.name})</div>}
                 <div className="mt-1 text-[11px]">{s.role}</div>
               </div>
               <div>
+                <div className="h-12" />
                 <div className="border-b border-dotted border-slate-400 pb-0.5 text-slate-700">{s.date || '\u00a0'}</div>
                 <div className="mt-1 text-[11px]">วันที่</div>
               </div>

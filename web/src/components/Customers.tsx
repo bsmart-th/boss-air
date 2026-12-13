@@ -406,7 +406,7 @@ function Service({ c, jd, onNewJob, onOpenJob, onIntervalSaved }: {
         <div className="mb-2 flex items-center gap-2">
           <h3 className="mr-auto font-bold text-navy-900">เครื่องแอร์ของลูกค้า <span className="text-sm font-normal text-slate-400">({units.length})</span></h3>
           <button onClick={() => onNewJob({ customer_id: c.id, kind: 'clean' })} className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-navy-700 ring-1 ring-navy-100 hover:bg-navy-50">
-            <Wrench size={13} /> สร้างงาน
+            <Wrench size={13} /> เสนอราคาล้างแอร์
           </button>
         </div>
         {units.length > 0 && (
