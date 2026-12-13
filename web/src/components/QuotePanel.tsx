@@ -8,7 +8,7 @@ import { CustomerPicker, customerOf, differs, sameName } from './Customers'
 import { baht, catalog, isKit, num, useLocalState } from '../lib'
 import {
   CHAINED_3, withProductNotes, DOC_KINDS, STATUS, shownStatus, PAID_BY, addDays, bahtText, defaultPricing, emptyCompany, emptyCustomer, exVat, lineCost, lineDiscount, lineRefs, pricingFor, profitOf, sellPrice, unitCost as unitCostOf, type Pricing, productNotes, lineGross, lineNet, money, newDoc, nextQuoteNo,
-  thaiDate, totals, uid,
+  thaiDate, totals, uid, settled,
 } from '../quote'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -132,7 +132,7 @@ export async function svcLine(kind: JobKind, category: string, btu: number | nul
   }
 }
 
-export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, co, dealerPrices, showCost, onSaved, onPickCatalog, customers, onCustomersChanged, onUnitsChanged, ownerId, issuerId, issuerName }: {
+export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, co, dealerPrices, showCost, onSaved, onPickCatalog, customers, onCustomersChanged, onUnitsChanged, ownerId, issuerId, issuerName, sourceLeft, unitLines }: {
   open: boolean
   onClose: () => void
   doc: QuoteDoc
@@ -158,6 +158,10 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
   issuerId?: string
   /** the issuer's account name: printed under the signature (falls back to the name typed in the document) */
   issuerName?: string
+  /** billing note / receipt of a quotation: what is left of that quotation without this document (it may not exceed it) */
+  sourceLeft?: number
+  /** first receipt of a quotation paid in parts: the quotation's lines, for the customer's air-con list */
+  unitLines?: QuoteLine[]
 }) {
   const { company, setCompany, persist: persistCompany, loaded: companyLoaded } = co
   const { member, refreshMember } = useAuth()
@@ -288,17 +292,19 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
   const save = async (as?: 'rename' | 'new') => {
     const typed = doc.customer.name.trim()
     if (!as && linked && custTouched.current && typed && typed !== linked.name.trim()) { setAskName(true); return }
+    // parts of a quotation may not add up to more than the quotation
+    if (sourceLeft != null && t.grand > sourceLeft + 0.01) return setError(`ยอดของใบนี้ ${money(t.grand)} บาท เกินยอดคงเหลือของใบเสนอราคา (${money(Math.max(0, sourceLeft))} บาท)`)
     setAskName(false)
     setStatus('saving')
     setError(null)
     try {
       const d = { ...doc, seller: issuerName || doc.seller, customerId: await syncCustomer(as === 'new') }
       const { id, no } = await saveQuote(d, t.grand, savedId, ownerId)
-      // issuing a receipt from a quotation approves that quotation
-      if (!savedId && doc.kind === 'receipt' && doc.sourceId) await setQuoteStatus(doc.sourceId, 'approved')
+      // a quotation is approved once its receipts add up to its total (it may be paid in parts)
+      if (doc.kind === 'receipt' && doc.sourceId && sourceLeft != null) await setQuoteStatus(doc.sourceId, settled(sourceLeft, t.grand) ? 'approved' : 'confirmed')
       // the air-cons sold on a new receipt go to the customer's list (for installation / cleaning)
       if (!savedId && d.kind === 'receipt' && d.customerId) {
-        const us = d.lines.filter((l) => l.seriesId && l.seriesId !== 'acc' && !isKit(l.seriesId) && l.ref).flatMap((l) => {
+        const us = [...d.lines, ...(unitLines ?? [])].filter((l) => l.seriesId && l.seriesId !== 'acc' && !isKit(l.seriesId) && l.ref).flatMap((l) => {
           const s = catalog.series.find((x) => x.id === l.seriesId)
           return Array.from({ length: Math.max(1, Math.min(50, Math.round(l.qty))) }, () => ({
             customer_id: d.customerId, title: l.model || l.title, model: l.model ?? '', category: s?.category ?? '', btu: l.btu ?? null, receipt_id: id, purchased_on: d.date,
@@ -792,7 +798,7 @@ export function QuotePanel({ open, onClose, doc, setDoc, savedId, existingNos, c
 }
 
 /** A created document: the A4 paper with edit / LINE / print and, for quotations, receipt and cancel. */
-export function DocView({ doc: saved, co, issuerId, issuerName, onClose, onEdit, onReceipt, onInvoice, hasInvoice, tag, onConfirm, onUnconfirm, onCancel, onJob }: {
+export function DocView({ doc: saved, co, issuerId, issuerName, onClose, onEdit, onReceipt, onInvoice, tag, onConfirm, onUnconfirm, onCancel, onJob }: {
   doc: QuoteDoc
   co: CompanyState
   /** who issued the document (their signature is printed) */
@@ -804,8 +810,6 @@ export function DocView({ doc: saved, co, issuerId, issuerName, onClose, onEdit,
   onEdit?: () => void
   onReceipt?: () => void
   onInvoice?: () => void
-  /** the quotation already has a billing note: the button opens it */
-  hasInvoice?: boolean
   /** a state shown next to the number (billing note: paid / overdue / open) */
   tag?: { th: string; cls: string }
   /** draft quotation → confirmed (needed before billing) and back */
@@ -873,7 +877,7 @@ export function DocView({ doc: saved, co, issuerId, issuerName, onClose, onEdit,
             <CheckCircle2 size={15} /> ยืนยันใบเสนอราคา
           </button>
         )}
-        {onInvoice && <button onClick={onInvoice} className={`${btn} text-navy-800`}><FileText size={15} /> {hasInvoice ? 'เปิดใบวางบิล' : 'ออกใบวางบิล'}</button>}
+        {onInvoice && <button onClick={onInvoice} className={`${btn} text-navy-800`}><FileText size={15} /> ออกใบวางบิล</button>}
         {onReceipt && (
           <button onClick={onReceipt} className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
             <ReceiptText size={15} /> ออกใบเสร็จ

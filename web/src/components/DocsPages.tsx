@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Ban, CheckCircle2, Copy, FilePlus2, Loader2, Pencil, ReceiptText, RefreshCw, Search, Trash2 } from 'lucide-react'
 import type { SavedQuote } from '../db'
-import { BILL_STATE, STATUS, addDays, billState, invoiceOf, money, shownStatus, thaiDate, type ShownStatus } from '../quote'
+import { BILL_STATE, STATUS, addDays, billState, issuedFrom, money, shownStatus, thaiDate, type ShownStatus } from '../quote'
 
 export type Filter = 'all' | ShownStatus
 
@@ -39,6 +39,14 @@ function CustomerCell({ s, owner }: { s: SavedQuote; owner?: OwnerName }) {
       {by && <span className="block truncate text-[11px] text-slate-400">โดย {by}</span>}
     </>
   )
+}
+
+/** A confirmed quotation billed or paid in part: how far it has got. */
+function PartTag({ saved, id }: { saved: SavedQuote[]; id: string }) {
+  const sum = (k: 'invoice' | 'receipt') => issuedFrom(saved, id, k).reduce((a, x) => a + x.total, 0)
+  const paid = sum('receipt'), billed = sum('invoice')
+  if (!paid && !billed) return null
+  return <span className="ml-1 whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{paid ? `รับแล้ว ${money(paid)}` : `วางบิลแล้ว ${money(billed)}`}</span>
 }
 
 function Badge({ s }: { s: ShownStatus }) {
@@ -153,7 +161,7 @@ export function QuotesPage({ saved, loading, error, reload, onNew, onOpen, onEdi
                   </td>
                   <td className="order-1 min-w-0 flex-1 truncate md:order-none md:max-w-[260px] md:px-4 md:py-3"><CustomerCell s={s} owner={ownerName} /></td>
                   <td className="order-3 whitespace-nowrap font-semibold tabular md:order-none md:px-4 md:py-3 md:text-right">{money(s.total)}</td>
-                  <td className="order-3 md:order-none md:px-4 md:py-3 md:whitespace-nowrap"><Badge s={st} />{st === 'confirmed' && invoiceOf(saved, s.id) && <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">วางบิลแล้ว</span>}</td>
+                  <td className="order-3 md:order-none md:px-4 md:py-3 md:whitespace-nowrap"><Badge s={st} />{st === 'confirmed' && <PartTag saved={saved} id={s.id} />}</td>
                   <td className="order-3 ml-auto md:order-none md:px-3 md:py-3">
                     <div className="flex items-center justify-end gap-0.5">
                       {st === 'draft' && (
@@ -252,7 +260,7 @@ function BillsPage({ kind, saved, loading, error, reload, onNew, onOpen, onEdit,
                   </td>
                   <td className="order-1 min-w-0 flex-1 truncate md:order-none md:max-w-[240px] md:px-4 md:py-3"><CustomerCell s={s} owner={ownerName} /></td>
                   <td className="order-3 text-xs text-slate-500 md:order-none md:px-4 md:py-3 md:text-sm">{s.doc.refNo || '—'}</td>
-                  <td className="order-3 text-xs text-slate-500 md:order-none md:px-4 md:py-3 md:text-sm">{kind === 'receipt' ? s.doc.paidBy || '—' : (() => { const b = BILL_STATE[billState(saved, s.id, s.doc)]; return <>{thaiDate(addDays(s.doc.date, s.doc.validDays || 0))} <span className={`ml-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${b.cls}`}>{b.th}</span></> })()}</td>
+                  <td className="order-3 text-xs text-slate-500 md:order-none md:px-4 md:py-3 md:text-sm">{kind === 'receipt' ? s.doc.paidBy || '—' : (() => { const b = BILL_STATE[billState(saved, s.doc)]; return <>{thaiDate(addDays(s.doc.date, s.doc.validDays || 0))} <span className={`ml-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${b.cls}`}>{b.th}</span></> })()}</td>
                   <td className="order-3 whitespace-nowrap font-semibold tabular md:order-none md:px-4 md:py-3 md:text-right">{money(s.total)}</td>
                   <td className="order-3 ml-auto md:order-none md:px-3 md:py-3">
                     <div className="flex items-center justify-end gap-0.5">
