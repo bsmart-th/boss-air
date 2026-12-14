@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Building2, Loader2, LockKeyhole, Mail, Phone, User } from 'lucide-react'
+import { Loader2, LockKeyhole, Mail, Phone, User } from 'lucide-react'
 import { allowSignup, supabase } from '../supabase'
 import { StarLogo } from '../components/ui'
 
@@ -11,7 +11,7 @@ const thaiError = (msg: string) => {
   if (/already registered/i.test(msg)) return 'อีเมลนี้มีบัญชีอยู่แล้ว'
   if (/password should be at least/i.test(msg)) return 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร'
   if (/rate limit/i.test(msg)) return 'ลองบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่'
-  if (/signups not allowed/i.test(msg)) return 'ระบบปิดการสมัครสมาชิก กรุณาติดต่อผู้ดูแล'
+  if (/signups? (are )?(not allowed|disabled)/i.test(msg)) return 'ระบบปิดรับสมัครสมาชิกใหม่อยู่ — ผู้ดูแลต้องเปิด “Allow new users to sign up” ใน Supabase ก่อน'
   return msg
 }
 
@@ -21,7 +21,6 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
-  const [company, setCompany] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
@@ -40,7 +39,7 @@ export function LoginPage() {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin, data: { full_name: fullName.trim(), phone: phone.trim(), company: company.trim() } },
+          options: { emailRedirectTo: window.location.origin, data: { full_name: fullName.trim(), phone: phone.trim() } },
         })
         if (error) throw error
         if (!data.session) {
@@ -94,7 +93,6 @@ export function LoginPage() {
             <>
               <IconField label="ชื่อ-นามสกุล" icon={<User size={16} />} value={fullName} onChange={setFullName} required autoComplete="name" className={field} />
               <IconField label="เบอร์โทร" icon={<Phone size={16} />} value={phone} onChange={setPhone} required autoComplete="tel" type="tel" className={field} />
-              <IconField label="ชื่อร้าน / บริษัท" icon={<Building2 size={16} />} value={company} onChange={setCompany} autoComplete="organization" className={field} />
             </>
           )}
           {mode !== 'reset' && (
